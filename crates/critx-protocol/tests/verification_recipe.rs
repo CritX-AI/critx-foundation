@@ -9,6 +9,7 @@ use critx_protocol::{
     },
 };
 use critx_wire::{Bytes, Key, Limits, canonical_json_bytes, inventory_bytes, sha256_hex};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -541,6 +542,7 @@ fn formal_steps_require_matching_strength_and_obligations() -> Result {
 /// Verifies: FND-07-4.
 #[test]
 fn no_recipe_can_assert_authority() -> Result {
+    assert!(RecipeAuthorityBoundary::deserialize(json!([false, false, false])).is_err());
     let validator = schema()?;
     for flag in ["executed", "certified", "authorized"] {
         let mut r = recipe()?;

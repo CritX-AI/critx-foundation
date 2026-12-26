@@ -5,13 +5,16 @@
 
 use crate::{
     Code, P, Refusal,
-    codec::{object_codec, record_shape_error, unsupported},
+    codec::{record_shape_error, unsupported},
 };
 use critx_wire::{
     Bytes, INVENTORY_FORMAT, JsonLimits, Key, Limits, RecordRef, Sha256Hex, validate_bounded_text,
     validate_identifier, validate_reference,
 };
-use serde::{Deserialize, Deserializer, Serialize, de::IntoDeserializer};
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{self, IntoDeserializer},
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     num::NonZeroU64,
@@ -99,134 +102,131 @@ fn token<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::E
     T::deserialize(String::deserialize(d)?.into_deserializer())
 }
 
-/// Literal arguments exclude argv[0]. A custom driver always needs an executable digest.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct VerificationToolPin {
-    #[serde(deserialize_with = "token")]
-    pub driver: VerifierDriver,
-    pub executable: String,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub version: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub executable_sha256: Option<Sha256Hex>,
-    pub args: Vec<String>,
-    pub env_allowlist: Vec<String>,
-    pub timeout_seconds: NonZeroU64,
+// Keep the derived field decoder private: even Type::deserialize must go through
+// deserialize_map. A public remote derive also exposes an array-accepting method.
+macro_rules! recipe_object {
+    ($(#[$attr:meta])* pub struct $name:ident { $($(#[$field_attr:meta])* pub $field:ident: $ty:ty,)+ }) => {
+        $(#[$attr])*
+        #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+        pub struct $name {
+            $($(#[$field_attr])* pub $field: $ty,)+
+        }
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                struct Object;
+                impl<'de> de::Visitor<'de> for Object {
+                    type Value = $name;
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        f.write_str(concat!(stringify!($name), " object"))
+                    }
+                    fn visit_map<M: de::MapAccess<'de>>(self, map: M) -> Result<$name, M::Error> {
+                        #[derive(Deserialize)]
+                        #[serde(deny_unknown_fields)]
+                        struct Fields { $($(#[$field_attr])* $field: $ty,)+ }
+                        let Fields { $($field,)+ } =
+                            Fields::deserialize(de::value::MapAccessDeserializer::new(map))?;
+                        Ok($name { $($field,)+ })
+                    }
+                }
+                d.deserialize_map(Object)
+            }
+        }
+    };
 }
 
-/// Requested obligations cannot weaken the examiner's policy.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "J-INTERFACE: the wire format declares four independently applicable obligations"
-)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct FormalObligations {
-    pub require_unwinding_assertions: bool,
-    pub require_reachability_cover: bool,
-    pub forbid_sorry_axioms: bool,
-    pub require_mechanical_tie: bool,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub unwind_bound: Option<NonZeroU64>,
+recipe_object! {
+    /// Literal arguments exclude argv[0]. A custom driver always needs an executable digest.
+    pub struct VerificationToolPin {
+        #[serde(deserialize_with = "token")]
+        pub driver: VerifierDriver,
+        pub executable: String,
+        #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+        pub version: Option<String>,
+        #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+        pub executable_sha256: Option<Sha256Hex>,
+        pub args: Vec<String>,
+        pub env_allowlist: Vec<String>,
+        pub timeout_seconds: NonZeroU64,
+    }
 }
 
-/// Distinguish the supplier's original artifact from the replay destination.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ExpectedVerificationOutput {
-    pub role: String,
-    pub reader: String,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub recorded: Option<Bytes>,
-    pub output_relpath: Key,
+recipe_object! {
+    /// Requested obligations cannot weaken the examiner's policy.
+    pub struct FormalObligations {
+        pub require_unwinding_assertions: bool,
+        pub require_reachability_cover: bool,
+        pub forbid_sorry_axioms: bool,
+        pub require_mechanical_tie: bool,
+        #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+        pub unwind_bound: Option<NonZeroU64>,
+    }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct VerificationStep {
-    pub id: String,
-    pub title: String,
-    #[serde(deserialize_with = "token")]
-    pub pillar: VerificationPillar,
-    #[serde(deserialize_with = "token")]
-    pub language: VerificationLanguage,
-    #[serde(deserialize_with = "token")]
-    pub strength: VerificationStrength,
-    pub requirements: Vec<String>,
-    pub tool: VerificationToolPin,
-    pub inputs: Vec<Bytes>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub formal: Option<FormalObligations>,
-    pub outputs: Vec<ExpectedVerificationOutput>,
+recipe_object! {
+    /// Distinguish the supplier's original artifact from the replay destination.
+    pub struct ExpectedVerificationOutput {
+        pub role: String,
+        pub reader: String,
+        #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+        pub recorded: Option<Bytes>,
+        pub output_relpath: Key,
+    }
 }
 
-/// Each member is required. Even standalone deserialization refuses a true flag.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct RecipeAuthorityBoundary {
-    #[serde(deserialize_with = "no_claim")]
-    pub executed: bool,
-    #[serde(deserialize_with = "no_claim")]
-    pub certified: bool,
-    #[serde(deserialize_with = "no_claim")]
-    pub authorized: bool,
+recipe_object! {
+    pub struct VerificationStep {
+        pub id: String,
+        pub title: String,
+        #[serde(deserialize_with = "token")]
+        pub pillar: VerificationPillar,
+        #[serde(deserialize_with = "token")]
+        pub language: VerificationLanguage,
+        #[serde(deserialize_with = "token")]
+        pub strength: VerificationStrength,
+        pub requirements: Vec<String>,
+        pub tool: VerificationToolPin,
+        pub inputs: Vec<Bytes>,
+        #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+        pub formal: Option<FormalObligations>,
+        pub outputs: Vec<ExpectedVerificationOutput>,
+    }
+}
+
+recipe_object! {
+    /// Each member is required. Even standalone deserialization refuses a true flag.
+    pub struct RecipeAuthorityBoundary {
+        #[serde(deserialize_with = "no_claim")]
+        pub executed: bool,
+        #[serde(deserialize_with = "no_claim")]
+        pub certified: bool,
+        #[serde(deserialize_with = "no_claim")]
+        pub authorized: bool,
+    }
 }
 
 fn no_claim<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     if bool::deserialize(d)? {
-        return Err(serde::de::Error::custom("recipe authority must be false"));
+        return Err(de::Error::custom("recipe authority must be false"));
     }
     Ok(false)
 }
 
-/// Ordered step declarations for a single inventory. Use [`Self::decode`] for
-/// untrusted bytes. Serde alone checks object shape without applying reader budgets.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct VerificationRecipe {
-    pub format: String,
-    pub id: String,
-    pub revision: NonZeroU64,
-    #[serde(deserialize_with = "token")]
-    pub onboarding_mode: ProjectOnboardingMode,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub guidelines_policy_sha256: Option<Sha256Hex>,
-    pub inventory: RecordRef,
-    pub steps: Vec<VerificationStep>,
-    pub authority: RecipeAuthorityBoundary,
+recipe_object! {
+    /// Ordered step declarations for a single inventory. Use [`Self::decode`] for
+    /// untrusted bytes. Serde alone checks object shape without applying reader budgets.
+    pub struct VerificationRecipe {
+        pub format: String,
+        pub id: String,
+        pub revision: NonZeroU64,
+        #[serde(deserialize_with = "token")]
+        pub onboarding_mode: ProjectOnboardingMode,
+        #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+        pub guidelines_policy_sha256: Option<Sha256Hex>,
+        pub inventory: RecordRef,
+        pub steps: Vec<VerificationStep>,
+        pub authority: RecipeAuthorityBoundary,
+    }
 }
-
-object_codec!(VerificationToolPin, "a verification tool object");
-object_codec!(FormalObligations, "a formal obligations object");
-object_codec!(ExpectedVerificationOutput, "an expected output object");
-object_codec!(VerificationStep, "a verification step object");
-object_codec!(RecipeAuthorityBoundary, "a recipe authority object");
-object_codec!(VerificationRecipe, "a verification recipe object");
 
 // Only known field names and array offsets can occur in a refusal pointer.
 fn field(name: &str) -> bool {

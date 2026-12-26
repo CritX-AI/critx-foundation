@@ -399,7 +399,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/verification.rs",
-        "sha256": "sha256:f843b7cf8039102f605393b51264e5845332a8632f03085ff85914f7000d5a3b",
+        "sha256": "sha256:ab4255265bf885f369c9d9c873276f8d2e4cd0bcfaed302df356ca7e10834eff",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -429,7 +429,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/tests/verification_recipe.rs",
-        "sha256": "sha256:f6b26328335089a152c7132dc145437a7aee14c5b009574167ac164ffb780bb4",
+        "sha256": "sha256:0cdafeb2b274939379c3d679faf084ef7cd41ded9ed81293d4f0e4a876a0b64e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
