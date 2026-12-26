@@ -109,6 +109,7 @@ const RESERVED_IDS: &[&str] = &[
     crate::packet::BINDER_READER,
     crate::packet::DIGEST_MENTION_READER,
     PROOF_RECEIPT_FORMAT,
+    VERIFICATION_RECIPE_FORMAT,
     "critx.plan/1",
     "critx.run/1",
     "critx.decision/1",
@@ -205,6 +206,9 @@ const RESERVED_IDS: &[&str] = &[
     )
 )]
 pub const PROOF_RECEIPT_FORMAT: &str = "critx-proof-receipt/1";
+
+/// Protocol supplies the explicit recipe reader. Packet profiles cannot shadow it.
+pub const VERIFICATION_RECIPE_FORMAT: &str = "critx.verification-recipe/1";
 
 pub(crate) fn reserved_reader_id(id: &str) -> bool {
     RESERVED_IDS.contains(&id) || formats().any(|f| f.id == id)

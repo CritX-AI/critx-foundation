@@ -152,6 +152,7 @@ fn profile_refuses_a_new_name_that_shadows_the_core() {
         "critx-signed-release",
         "critx-wire.review-record/1",
         critx_wire::PROOF_RECEIPT_FORMAT,
+        critx_wire::VERIFICATION_RECIPE_FORMAT,
     ]
     .into_iter()
     .chain(critx_wire::formats().map(|f| f.id))
