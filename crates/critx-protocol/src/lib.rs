@@ -16,6 +16,7 @@ mod model;
 pub mod review;
 mod rules;
 mod validate;
+pub mod verification;
 pub use codec::{decode, encode};
 pub use critx_wire::{Action, Code, Refusal};
 pub use edges::{EdgeRef, FieldRole, references};
@@ -52,7 +53,7 @@ static LIFECYCLE: std::sync::LazyLock<[Format; 7]> = std::sync::LazyLock::new(||
     ]
 });
 
-/// Registered Wire, proof and lifecycle schemas. Select ADD and review readers explicitly.
+/// Registered Wire, proof and lifecycle schemas. Select ADD, verification recipe and review readers explicitly.
 pub fn formats() -> impl Iterator<Item = &'static Format> {
     critx_wire::formats()
         .chain(std::iter::once(&*PROOF))
