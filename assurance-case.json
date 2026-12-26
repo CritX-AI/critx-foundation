@@ -3,11 +3,11 @@
   "case": {
     "id": "critx-foundation",
     "title": "CritX Foundation assurance case",
-    "subject": "Original byte bindings, flat inventories, bounded decoders, lifecycle validation, ADD handoffs and verification recipes in critx-wire and critx-protocol",
+    "subject": "Original bindings, bounded decoders, lifecycle validation, ADD handoffs, verification recipes, target measurements and instrumentation equivalence in critx-wire and critx-protocol",
     "root_goal": "G1",
     "revision": {
-      "number": 10,
-      "predecessor_sha256": "sha256:b0bb2331aaad91d22e9dc138b108a20adac825acf80656bf9ecfd392198b0db4"
+      "number": 11,
+      "predecessor_sha256": "sha256:057d0e485ecbb77f2e693cca6ed5775aeb57236d04f5b60f3e6f3d83bdbae051"
     },
     "modules": []
   },
@@ -16,7 +16,7 @@
       "id": "G1",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Foundation binds originals by key, length and SHA-256, bounds decoding independently of trust decisions, enforces cross-view lifecycle, ADD handoff and verification recipe constraints, and traces requirements to source and tests.",
+      "statement": "Foundation binds originals by key, length and SHA-256, bounds decoding, checks lifecycle and evidence declarations independently of authority decisions, and traces requirements to source and tests.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -32,7 +32,7 @@
     {
       "id": "C3",
       "kind": "context",
-      "statement": "This case covers repository design and cited evidence. Wire proof results concern the recorded inputs, including the Linux x86_64 ASCII reference checks through 257 bytes with label \"field\", and exclude the Protocol readers and replay kernel. Target-OS release execution, Domain Acceptance and AoU-5 publication remain separate.",
+      "statement": "This case covers repository design and cited evidence. Wire proof results concern the recorded inputs, which predate the two new reserved reader IDs. They exclude Protocol, including its Kani harnesses. Target execution, qualification, Domain Acceptance and AoU-5 publication remain separate.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -40,7 +40,7 @@
     {
       "id": "A1",
       "kind": "assumption",
-      "statement": "A trusted caller fixes original bindings, views, readers, budgets, policies, review units, ADD gates, tools and replay obligations independently of supplied inputs. All replay observations describe the same selected recipe, step and run. Digest comparisons assume SHA-256 collision resistance.",
+      "statement": "A trusted caller selects bindings, views, readers, budgets, policies, review units, gates, tools and replay obligations independently. Replay observations describe the same invocation. The examiner checks the actual environment, probe implementation and complete stimulus population against independent expectations. Digest comparisons assume SHA-256 collision resistance.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -174,7 +174,7 @@
       "id": "G9",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Readers separate bounded decoding from trust and authority decisions across JSON, native envelopes, signer pins, FND-06 ADD handoffs and FND-07 verification recipes.",
+      "statement": "Readers separate bounded decoding from trust and authority decisions for JSON, native envelopes, signer pins, ADD handoffs, verification recipes, target measurements and instrumentation equivalence.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -191,13 +191,13 @@
     {
       "id": "Sn3",
       "kind": "solution",
-      "statement": "Protocol lifecycle decoding enforces explicit format identifiers and refuses unexpected formats without fallback.",
+      "statement": "Protocol selects lifecycle formats explicitly. Shared codec helpers require string tokens, reject null for present options and charge escaped JSON bytes before canonical encoding.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/codec.rs",
-        "sha256": "sha256:8ee98fadacfc8a59d7c7fbb8aef16c2a53ad6b861bf9af02d18c8841e17bd5a0",
+        "sha256": "sha256:1c4c1dc4f54cb8cced5e261c42c2d3ed11450bdc2038792d234eefa65e9541f6",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -399,7 +399,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/verification.rs",
-        "sha256": "sha256:251babb1f38584c608439fb3168e26c007866d8729671e4b4fa3e25eec10cb58",
+        "sha256": "sha256:d7000cede1ec79863d1607edfb9f9cc762dd35ecdb1ac7ffa6807a9a3fc1feea",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -459,6 +459,187 @@
       "uninstantiated": false,
       "claim_kind": "hypothesis",
       "defeated": true
+    },
+    {
+      "id": "S3",
+      "kind": "strategy",
+      "statement": "Check what a campaign declares separately from what paired executions demonstrate. For each reader, compare the closed schema and a canonical declaration with the validation paths and tests that change one field at a time.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "G23",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The FND-08 reader bounds critx.target-measurement/1 declarations to 1 MiB, reconciles original bindings and enforces channel budgets with decimal scales. It exposes an unmet environment minimum and refuses asserted target qualification, certification or authorization.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn29",
+      "kind": "solution",
+      "statement": "TargetMeasurement checks distinct channel IDs, sample column roles, positive counts and ordered limits. It checks all three authority flags on decode, validation, encoding and inventory projection. Sample conversion uses checked signed integer arithmetic.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/measurement.rs",
+        "sha256": "sha256:eb6e0af990003607d56ac69db743e6d9a0ff8e183c7d10aaf25a5b1d00b6b5c9",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn30",
+      "kind": "solution",
+      "statement": "The closed schema requires provenance, stream fields, one to 128 channel budgets with at least one bound, one of ten decimal scales and three false authority flags.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/target-measurement.schema.json",
+        "sha256": "sha256:dbfa5fb674c640f12f6e49f80c04974c36dbe8b20c57299f4c30cc39a56b57b9",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn31",
+      "kind": "solution",
+      "statement": "The tests change or omit each authority flag, vary bindings and column roles, check each environment pair and exercise signed endpoints, excess precision and overflow.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/target_measurement.rs",
+        "sha256": "sha256:a94d82985afee1caf74080fc669fabc8bc9df007dc0ebd09e15a15f5b6c414ea",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn32",
+      "kind": "solution",
+      "statement": "The canonical bench declaration binds an image, stimulus and sample stream and declares the response budget and three false authority fields.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/golden/target-measurement.json",
+        "sha256": "sha256:6be0be5b8278372a03a1fccbffe81c1c81063a8eeeb25b1d2ad158bcfac7e6e8",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG7",
+      "kind": "goal",
+      "statement": "A supplier could assert target qualification, certification or authorization by changing one authority flag in a valid measurement campaign.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "hypothesis",
+      "defeated": true
+    },
+    {
+      "id": "G24",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The FND-09 reader bounds critx.instrumentation-equivalence/1 declarations to 1 MiB, requires distinct builds and trace keys, and rejects declared probe interference or authority. Bounded trace comparison separates functional observations from timing and probe counts.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn33",
+      "kind": "solution",
+      "statement": "InstrumentationEquivalence rejects equal artifact keys or digests, repeated trace keys, either isolation violation and any authority claim. Each JSONL reader checks stimulus IDs within 4 MiB and 4,096 records. Functional comparison includes all six behavioral fields.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/equivalence.rs",
+        "sha256": "sha256:4cdcf2e3d2182190c0a6d31eae86bb05a95421e422b530d441fa790441e65bb1",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn34",
+      "kind": "solution",
+      "statement": "The closed schema requires both builds, the stimulus corpus, both traces and probe isolation. It fixes both interference flags and all three authority flags to false.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/instrumentation-equivalence.schema.json",
+        "sha256": "sha256:69ad5a26389f786becb7dfb488474f30ead23f3db5656d5609e4fabddfb2833f",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn35",
+      "kind": "solution",
+      "statement": "The tests substitute a build or trace, change each isolation or authority flag, check stream limits and duplicate IDs, and vary every functional field independently of elapsed time and probe count.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/instrumentation_equivalence.rs",
+        "sha256": "sha256:117df2b99e69327bf268ba570cfee2e2f15b5bf7e3bc00e5959d14274f9b53a2",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn36",
+      "kind": "solution",
+      "statement": "The canonical declaration binds two regulator builds to the same stimulus corpus, with separate traces, a ring buffer and a deadline and overhead budget.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/golden/instrumentation-equivalence.json",
+        "sha256": "sha256:065c551fe0dacc2179d856ba6075f03cbd2ad6340e3d955a4acba1c59745f902",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG8",
+      "kind": "goal",
+      "statement": "A supplier could present a single binary as both builds, declare interference in the control loop or assert target worst-case execution time, certification or authorization in an otherwise valid pair.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "hypothesis",
+      "defeated": true
+    },
+    {
+      "id": "Sn37",
+      "kind": "solution",
+      "statement": "Both explicit readers use private object visitors, bounded unique-key parsing and common checks for identifiers, requirement IDs, inventory format and conflicting or self-referential bindings.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/evidence.rs",
+        "sha256": "sha256:6e4d3085f1e94c554e406c7ce2a1303d4ab7ba326d90556eb5cedf788815e46b",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
     },
     {
       "id": "G10",
@@ -575,13 +756,13 @@
     {
       "id": "Sn15",
       "kind": "solution",
-      "statement": "The requirements define sequential groups FND-01 through FND-07 with acceptance criteria and verification strengths. FND-07 traces the recipe reader and replay decision separately from the verification strength a recipe requests.",
+      "statement": "The requirements define 31 criteria in FND-01 through FND-09. The measurement and instrumentation criteria distinguish declaration checks from the caller’s examination of recorded observations.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "docs/requirements.md",
-        "sha256": "sha256:d76fb6de607da31039c7f814945752b34ef62c7472da5bb5bb615714c9e2ed27",
+        "sha256": "sha256:8df7a7decb72f46467e61b1c25f6fb84b7811e03d126cf10bd19f90a4dcbe712",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -590,13 +771,13 @@
     {
       "id": "Sn16",
       "kind": "solution",
-      "statement": "The trace verifier checks tracked and non-ignored Rust sources against docs/requirements.md and emits bindings for ReGen import and offline CERT examination.",
+      "statement": "The trace checker requires contiguous IDs, preserves the published suffixes through FND-07 and uses two-digit suffixes starting at FND-08. It compares definitions and named tests with the Rust tags.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "ci/check_trace.py",
-        "sha256": "sha256:f482a3caf5155631a3a8dedad963dc5587d0f09d0a4ebf34319892dda10e0f9a",
+        "sha256": "sha256:7244215f7c2bedea16e91e1c5472a6dac2071cad5f93a0114dad28bb0d74e0a8",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -915,6 +1096,132 @@
       "kind": "challenges",
       "from": "Sn25",
       "to": "CG6"
+    },
+    {
+      "id": "L-53",
+      "kind": "supported_by",
+      "from": "G9",
+      "to": "S3"
+    },
+    {
+      "id": "L-54",
+      "kind": "supported_by",
+      "from": "S3",
+      "to": "G23"
+    },
+    {
+      "id": "L-55",
+      "kind": "in_context_of",
+      "from": "G23",
+      "to": "A1"
+    },
+    {
+      "id": "L-56",
+      "kind": "supported_by",
+      "from": "G23",
+      "to": "Sn29"
+    },
+    {
+      "id": "L-57",
+      "kind": "supported_by",
+      "from": "G23",
+      "to": "Sn30"
+    },
+    {
+      "id": "L-58",
+      "kind": "supported_by",
+      "from": "G23",
+      "to": "Sn31"
+    },
+    {
+      "id": "L-59",
+      "kind": "supported_by",
+      "from": "G23",
+      "to": "Sn32"
+    },
+    {
+      "id": "L-60",
+      "kind": "supported_by",
+      "from": "G23",
+      "to": "Sn37"
+    },
+    {
+      "id": "L-61",
+      "kind": "challenges",
+      "from": "CG7",
+      "to": "G23"
+    },
+    {
+      "id": "L-62",
+      "kind": "supported_by",
+      "from": "CG7",
+      "to": "Sn32"
+    },
+    {
+      "id": "L-63",
+      "kind": "challenges",
+      "from": "Sn29",
+      "to": "CG7"
+    },
+    {
+      "id": "L-64",
+      "kind": "supported_by",
+      "from": "S3",
+      "to": "G24"
+    },
+    {
+      "id": "L-65",
+      "kind": "in_context_of",
+      "from": "G24",
+      "to": "A1"
+    },
+    {
+      "id": "L-66",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "Sn33"
+    },
+    {
+      "id": "L-67",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "Sn34"
+    },
+    {
+      "id": "L-68",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "Sn35"
+    },
+    {
+      "id": "L-69",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "Sn36"
+    },
+    {
+      "id": "L-70",
+      "kind": "supported_by",
+      "from": "G24",
+      "to": "Sn37"
+    },
+    {
+      "id": "L-71",
+      "kind": "challenges",
+      "from": "CG8",
+      "to": "G24"
+    },
+    {
+      "id": "L-72",
+      "kind": "supported_by",
+      "from": "CG8",
+      "to": "Sn36"
+    },
+    {
+      "id": "L-73",
+      "kind": "challenges",
+      "from": "Sn33",
+      "to": "CG8"
     }
   ],
   "authority_boundary": {

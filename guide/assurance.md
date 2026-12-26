@@ -1,10 +1,10 @@
 # Foundation assurance case
 
-Revision 10 of [assurance-case.json](file-assurance-case.md) binds 28 design, test and formal proof records (`Sn1` through `Sn28`). Inspect the [gap list](gaps.md) for missing or changed originals.
+Revision 11 of [assurance-case.json](file-assurance-case.md) links 37 solutions (`Sn1` through `Sn37`) to design, test and proof records. Inspect the [gap list](gaps.md) for missing or changed originals.
 
 ## Scope and authority boundaries
 
-Workflow and CERT share readers, so the examiner selects the expected originals, policy, reader and tool independently of the supplier (`C1`, `A1`). The Wire proof records (`Sn21`, `Sn22`) cover the frozen `critx-wire` inputs: the Linux `x86_64` Kani checks cover ASCII references through 257 bytes with the label `"field"`, and the Rust-to-Lean comparison covers 1,982,450 vectors. Neither covers Protocol replay. Target-platform release execution, Domain Acceptance and publication remain outside this design case (`C3`).
+Workflow and CERT share readers. The examiner independently selects the expected originals, policy, reader and tool (`C1`, `A1`). The Wire proof records (`Sn21`, `Sn22`) cover the recorded inputs, which predate the two new reserved format IDs. The Linux `x86_64` Kani checks cover ASCII references through 257 bytes with the label `"field"`. The Rust-to-Lean comparison covers 1,982,450 vectors. The case treats Protocol harnesses as specifications and reserves target qualification, Domain Acceptance and publication for separate decisions (`C3`).
 
 ## Defeating self-authorizing handoffs
 
@@ -17,6 +17,14 @@ Counter-goal `CG5` tests whether a producer could supply an otherwise valid [ADD
 Under `G9`, `G22` covers the [verification recipe](proof.md). Counter-goal `CG6` asks whether a supplier can claim execution, certification or authorization by changing one flag in the [fixture](file-verification-recipe.md). The [reader](file-verification-rs.md) rejects true flags when reading a document or validating a constructed recipe. The [schema](file-verification-recipe-schema.md) requires all three fields to be false.
 
 The [tests](file-verification-recipe-rs.md) specify each refusal and exercise all 32 combinations of the five replay observations. The caller must establish that those facts describe the same invocation. The case cites the test design and source code. It gives no proof credit for the adjacent Kani harnesses.
+
+## Challenge target and instrumentation claims
+
+Under `G9`, strategy `S3` distinguishes the declared conditions of a campaign from the behavior observed with probes. The [shared reader](file-evidence-rs.md) (`Sn37`) bounds the input and rejects contradictory bindings before the examiner resolves the originals.
+
+For `G23`, counter-goal `CG7` asks whether a supplier can claim target qualification by changing a flag in the [measurement fixture](file-target-measurement.md). The [reader](file-measurement-rs.md) and [schema](file-target-measurement-schema.md) require all three flags to be false. The [tests](file-target-measurement-rs.md) check each flag and exercise a weaker environment that remains visible to the examiner.
+
+For `G24`, counter-goal `CG8` tests whether a supplier can reuse one build, declare probe interference or claim worst-case execution time in the [paired fixture](file-instrumentation-equivalence.md). The [reader](file-equivalence-rs.md) checks both build identities and the [schema](file-instrumentation-equivalence-schema.md) fixes the interference and authority flags. The [tests](file-instrumentation-equivalence-rs.md) permit equal trace bytes under distinct keys and vary the functional observations one at a time.
 
 ## Synchronized requirements and cross-view verification
 
