@@ -568,6 +568,19 @@ impl VerificationStep {
     }
 }
 
+#[test]
+fn packaged_recipe_uses_the_explicit_schema() -> Result<(), Box<dyn std::error::Error>> {
+    let schema: serde_json::Value = serde_json::from_slice(VERIFICATION_RECIPE_SCHEMA)?;
+    let bytes = include_bytes!("../tests/golden/verification-recipe.json");
+    let recipe = VerificationRecipe::decode(bytes, &Limits::default())?;
+    assert_eq!(
+        schema.get("$id").and_then(serde_json::Value::as_str),
+        Some(recipe.format.as_str())
+    );
+    assert_eq!(recipe.encode()?, bytes);
+    Ok(())
+}
+
 /// Result of comparing one replay with the independently selected requirements.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReplayVerdict {
