@@ -3,11 +3,11 @@
   "case": {
     "id": "critx-foundation",
     "title": "CritX Foundation assurance case",
-    "subject": "Original byte bindings, flat inventories, bounded decoders, lifecycle validation, and FND-06 ADD handoff readers in critx-wire and critx-protocol",
+    "subject": "Original byte bindings, flat inventories, bounded decoders, lifecycle validation, ADD handoffs and verification recipes in critx-wire and critx-protocol",
     "root_goal": "G1",
     "revision": {
-      "number": 8,
-      "predecessor_sha256": "sha256:9856933d0dfeb8d24bc8d8aee8afa51debe5c898622f7561681079e4cb0efc57"
+      "number": 9,
+      "predecessor_sha256": "sha256:36862189505d703e99d53bae56903ff040d98b2c10aa005ccb31d25445e365a2"
     },
     "modules": []
   },
@@ -16,7 +16,7 @@
       "id": "G1",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "For the verified crates and cited fixtures, Foundation binds raw bytes by key, length, and SHA-256, bounds JSON and native decoding independently of trust decisions, enforces cross-view lifecycle and FND-06 ADD handoff invariants, and keeps requirement tags synchronized with source and tests.",
+      "statement": "Foundation binds originals by key, length and SHA-256, bounds decoding independently of trust decisions, enforces cross-view lifecycle, ADD handoff and verification recipe constraints, and traces requirements to source and tests.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -24,7 +24,7 @@
     {
       "id": "C1",
       "kind": "context",
-      "statement": "CERT examines Workflow bindings without rerunning producers; both tools share critx-wire bindings and critx-protocol review and critx.add-bundle/1 readers, so agreement on shared decoders reflects shared code unless checked against independent fixtures. A replacement package can satisfy its own inventory, so callers inspect every expected row, credit only Match, and reject unlisted members when exact closure is required.",
+      "statement": "CERT can examine original Workflow bindings offline. Agreement through shared readers alone cannot establish independence. Callers check each expected row against an independently selected inventory, credit only Match and reject unlisted members when exact closure is required. Independent replay is a separate operation outside Foundation.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -32,7 +32,7 @@
     {
       "id": "C3",
       "kind": "context",
-      "statement": "This product case establishes repository design, test, and proof properties; target-OS release execution, Domain Acceptance, and AoU-5 publication remain separate gates. Formal Kani verification ran on Linux x86_64 over ASCII references through 257 bytes with label \"field\" and excludes the Protocol review and ADD readers.",
+      "statement": "This case covers repository design and cited evidence. Wire proof results concern the recorded inputs, including the Linux x86_64 ASCII reference checks through 257 bytes with label \"field\". Those inputs predate the reserved recipe ID. They exclude the Protocol readers and replay kernel. Target-OS release execution, Domain Acceptance and AoU-5 publication remain separate.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -40,7 +40,7 @@
     {
       "id": "A1",
       "kind": "assumption",
-      "statement": "A trusted caller fixes expected bindings, views, readers, budgets, policies, required review units, and required ADD gates independently of supplied inputs; digest comparisons assume SHA-256 collision resistance.",
+      "statement": "A trusted caller fixes original bindings, views, readers, budgets, policies, review units, ADD gates, tools and replay obligations independently of supplied inputs. All replay observations describe the same selected recipe, step and run. Digest comparisons assume SHA-256 collision resistance.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -174,7 +174,7 @@
       "id": "G9",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Readers separate bounded decoding from trust and authority decisions across JSON, native envelopes, signer pins, and FND-06 ADD handoffs.",
+      "statement": "Readers separate bounded decoding from trust and authority decisions across JSON, native envelopes, signer pins, FND-06 ADD handoffs and FND-07 verification recipes.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -382,6 +382,85 @@
       "defeated": true
     },
     {
+      "id": "G22",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The FND-07 reader bounds verification recipes to 1 MiB, checks tool and artifact declarations, and refuses self-asserted execution, certification or authorization. Its replay decision requires all five observations from the trusted caller.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn25",
+      "kind": "solution",
+      "statement": "VerificationRecipe checks caller JSON limits, original bindings, literal arguments, custom tool pins, formal step strengths and false authority flags. admit_replay_step returns Pass only for intact inputs, a matching tool, successful completion, satisfied obligations and matching outputs.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/verification.rs",
+        "sha256": "sha256:f843b7cf8039102f605393b51264e5845332a8632f03085ff85914f7000d5a3b",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn26",
+      "kind": "solution",
+      "statement": "The closed Draft 2020-12 schema requires the inventory format, step and tool fields, formal obligations for model checking and proving, and three false authority flags.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/verification-recipe.schema.json",
+        "sha256": "sha256:72141ad2ea7a4b933c35451467fef0b739f3d15f7b410ef17a140dc8d5a14615",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn27",
+      "kind": "solution",
+      "statement": "The tests specify refusals for malformed recipes, missing custom pins, contradictory bindings and every true or missing authority flag. They enumerate 32 replay inputs and compare two equal-length reports with different digests.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/verification_recipe.rs",
+        "sha256": "sha256:f6b26328335089a152c7132dc145437a7aee14c5b009574167ac164ffb780bb4",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn28",
+      "kind": "solution",
+      "statement": "The canonical external overlay declares C, C++ and Rust steps and exposes three supplier-supplied authority fields. It distinguishes the recorded CTest report from its replay destination.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/golden/verification-recipe.json",
+        "sha256": "sha256:78f1a67527a831ab426fb0c3e5a847d9a46ad5ae1be64a2a5248b72d19a4da0a",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "CG6",
+      "kind": "goal",
+      "statement": "A supplier could claim execution, certification or release authorization by setting a single authority flag in an otherwise valid recipe.",
+      "status": "challenged",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "claim_kind": "hypothesis",
+      "defeated": true
+    },
+    {
       "id": "G10",
       "kind": "goal",
       "claim_kind": "design_goal",
@@ -394,7 +473,7 @@
       "id": "G13",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Formal Kani checks prove ASCII reference validation through 257 bytes with label \"field\", and enumerated Rust-to-Lean agreement vectors match across positive and refusal cases.",
+      "statement": "For the recorded Wire inputs, Kani checked ASCII reference validation through 257 bytes with label \"field\", and Rust matched Lean on the enumerated positive and refusal cases.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -496,13 +575,13 @@
     {
       "id": "Sn15",
       "kind": "solution",
-      "statement": "The requirement specification defines sequential FND groups, acceptance criteria, and verification strengths V2 through V5, including FND-06 for ADD handoff bundles.",
+      "statement": "The requirements define sequential groups FND-01 through FND-07 with acceptance criteria and verification strengths. FND-07 traces the recipe reader and replay decision separately from the verification strength a recipe requests.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "docs/requirements.md",
-        "sha256": "sha256:cbb558aaa3c5643d9763aaf5be38fba747aa44f5faef8ddb5f791c2868f95ec3",
+        "sha256": "sha256:d76fb6de607da31039c7f814945752b34ef62c7472da5bb5bb615714c9e2ed27",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -782,6 +861,60 @@
       "kind": "supported_by",
       "from": "G20",
       "to": "Sn16"
+    },
+    {
+      "id": "L-44",
+      "kind": "supported_by",
+      "from": "G9",
+      "to": "G22"
+    },
+    {
+      "id": "L-45",
+      "kind": "in_context_of",
+      "from": "G22",
+      "to": "A1"
+    },
+    {
+      "id": "L-46",
+      "kind": "supported_by",
+      "from": "G22",
+      "to": "Sn25"
+    },
+    {
+      "id": "L-47",
+      "kind": "supported_by",
+      "from": "G22",
+      "to": "Sn26"
+    },
+    {
+      "id": "L-48",
+      "kind": "supported_by",
+      "from": "G22",
+      "to": "Sn27"
+    },
+    {
+      "id": "L-49",
+      "kind": "supported_by",
+      "from": "G22",
+      "to": "Sn28"
+    },
+    {
+      "id": "L-50",
+      "kind": "challenges",
+      "from": "CG6",
+      "to": "G22"
+    },
+    {
+      "id": "L-51",
+      "kind": "supported_by",
+      "from": "CG6",
+      "to": "Sn28"
+    },
+    {
+      "id": "L-52",
+      "kind": "challenges",
+      "from": "Sn25",
+      "to": "CG6"
     }
   ],
   "authority_boundary": {

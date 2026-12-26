@@ -31,6 +31,7 @@ See [Engineering culture](https://critx.ai/guidelines/culture/) in the CritX dev
 | Upfront parser budgets | [`critx-wire`](crates/critx-wire/README.md) | [Reader limits](guide/limits.md) | `Limits` caps bytes, nesting depth, node count, container entries, and decoded UTF-8 string sizes before untrusted JSON or native envelopes exhaust memory. |
 | Multi-view lifecycle and ADD gates | [`critx-protocol`](crates/critx-protocol/README.md) | [Trace a decision](guide/lifecycle.md) | `decode`, `validate`, and [`add::AddBundle`](crates/critx-protocol/README.md#check-an-assurance-driven-design-handoff) reconcile baseline, attempt, and delivery views while rejecting true `authority_boundary` flags. |
 | Quoted review invalidation | [`critx-protocol`](crates/critx-protocol/README.md) (`review`) | [Check a saved review](guide/review.md) | `review::decode` and `review::check` tie human judgments and waivers to exact revisions and quoted regions so unquoted edits automatically mark units stale. |
+| Independent replay | [`critx-protocol`](crates/critx-protocol/README.md#check-a-verification-recipe) | [Check a verification recipe](guide/proof.md) | `verification::VerificationRecipe` binds a step to inputs, a tool description and expected outputs. `admit_replay_step` evaluates observations supplied by the examiner. |
 | Pinned formal proof envelopes | [`critx-protocol`](crates/critx-protocol/README.md) | [Read a proof receipt](guide/proof.md) | `ProofReceipt::decode_native` checks `critx-native/2` headers, pinned schemas, release bindings, and solver metadata without re-executing Kani or Lean. |
 
 ```toml
@@ -171,7 +172,7 @@ Workspace, documentation, and consumer tests ran on Linux x86_64 (kernel 7.3, gl
 
 Kani checks primitives and kernel functions on constructed inputs, excluding full Serde parsing, packet adapters, and SHA-256 computation. Lean proves model properties that transfer to Rust only where the enumerated agreement suite exhausts the stated domain; it does not supply a general Rust refinement proof.
 
-Revision 8 of the [assurance case](assurance-case.json) ([guide chapter](guide/assurance.md)) is complete and binds 24 repository design, test, and formal proof records (`Sn1`–`Sn24`) across raw-byte inventory checks (`G8`), bounded untrusted decoding and non-self-authorizing `critx.add-bundle/1` handoffs (`G9`, `G21`, defeating counter-goal `CG5`), Kani and Rust-to-Lean formal parity plus cross-view lifecycle/review tests (`G10`, `G13`, `G19`), and requirement-to-code trace synchronization (`G20`). Target-platform release execution, Domain Acceptance, and `AoU-5` publication remain separate gates outside the repository design case.
+Revision 9 of the [assurance case](assurance-case.json) ([guide chapter](guide/assurance.md)) binds 28 design, test and proof records. Under `G9`, `G21` covers ADD handoffs and `G22` covers the verification recipe and replay decision. The Wire proof records describe the [inputs used for those runs](crates/critx-wire/proofs/results/inputs.sha256). They predate the reserved recipe identifier and exclude the Protocol kernel. Target-platform release execution, Domain Acceptance and `AoU-5` publication remain outside the repository design case.
 
 ## Build the offline interactive guide
 
