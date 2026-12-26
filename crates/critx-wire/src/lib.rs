@@ -23,7 +23,7 @@ pub use bounded::{
     JsonLimits, parse_bounded_json, parse_bounded_json_with_budget, parse_record_json,
 };
 pub use digest::{Digest, Sha256Hex, sha256_digest, sha256_hex};
-pub use format::{Format, PROOF_RECEIPT_FORMAT, VERIFICATION_RECIPE_FORMAT, formats};
+pub use format::{Format, PROOF_RECEIPT_FORMAT, formats};
 pub use inventory::{
     BodyStatus, INVENTORY_FORMAT, inventory_bytes, read_bound_inventory,
     read_bound_inventory_with_budget, read_inventory, verify_inventory,

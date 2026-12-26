@@ -20,7 +20,7 @@ use std::{
     num::NonZeroU64,
 };
 
-pub const VERIFICATION_RECIPE_FORMAT: &str = critx_wire::VERIFICATION_RECIPE_FORMAT;
+pub const VERIFICATION_RECIPE_FORMAT: &str = "critx.verification-recipe/1";
 pub const VERIFICATION_RECIPE_SCHEMA: &[u8] =
     include_bytes!("../schemas/verification-recipe.schema.json");
 /// Inclusive limit on both the original and the canonical representation.
