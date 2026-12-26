@@ -5,7 +5,7 @@ Foundation links each requirement to its implementing modules and tests using th
 <details>
 <summary>Trace audit and requirement import</summary>
 
-Run `python3 ci/check_trace.py` to check module (`Implements:`) and test (`Verifies:`) links for all 28 criteria in `FND-01` through `FND-08` across verification strengths `V2`–`V5`. The checker maps proof-bound Wire modules to Foundation IDs without changing the source bytes.
+Run `python3 ci/check_trace.py` to check module (`Implements:`) and test (`Verifies:`) links for all 31 criteria in `FND-01` through `FND-09` across verification strengths `V2`–`V5`. The checker maps proof-bound Wire modules to Foundation IDs without changing the source bytes.
 
 Add `--regen REGEN_BIN --cert CERT_BIN` to import the tables with ReGen and check each mapped ID and strength. For example, `FND-01-1` becomes `REQ-FND01-1` and retains strength `V3`. CritX CERT audits the scratch inventory, including the mapped sources, and checks the imported set's source and mapping bindings.
 
@@ -112,6 +112,18 @@ Tagged modules: `critx-protocol::measurement`
 | FND-08-01 | The explicit reader shall enforce closed objects, caller JSON limits, a 1 MiB document ceiling and false authority flags. Artifact, stimulus and stream bindings shall agree by key and exclude the inventory itself. | `critx-protocol::target_measurement::campaign_round_trips_and_projects_its_inventory` checks the schema, canonical bytes and inventory digest. `critx-protocol::target_measurement::bounded_objects_require_false_authority` varies the limits, shape and authority. `critx-protocol::target_measurement::originals_must_agree_and_exclude_the_inventory` varies the key, length and digest. | ![](ranks/v2.svg) `V2` |
 | FND-08-02 | Each campaign shall declare 1–128 distinct channel IDs. The sequence and timestamp columns shall be distinct and excluded from channel data. Each budget shall include a unit of 1–64 UTF-8 bytes, a positive sample minimum, at least one ordered limit and at most 256 distinct requirement IDs. | `critx-protocol::target_measurement::channels_keep_distinct_roles_and_ordered_bounds` checks column collisions, duplicate IDs and missing or reversed bounds. `critx-protocol::target_measurement::channel_and_requirement_limits_are_inclusive` exercises the collection and unit limits. | ![](ranks/v2.svg) `V2` |
 | FND-08-03 | Decimal scales shall be powers of ten from 1 through 1,000,000,000. Conversion shall reject excess precision and signed 64-bit overflow. The environment check shall report whether the declared environment meets the optional minimum in ascending order of simulation, hardware bench and embedded target. | `critx-protocol::target_measurement::exact_samples_include_both_signed_endpoints` checks scale, syntax, precision and range. `critx-protocol::target_measurement::a_weaker_environment_remains_visible` checks all nine environment pairs. The adjacent Kani harness specifies the scale set and environment ordering. | ![](ranks/v2.svg) `V2` |
+
+### `FND-09` — Instrumentation equivalence
+
+The [equivalence reader](../crates/critx-protocol/src/equivalence.rs) checks the [paired build declaration](../crates/critx-protocol/schemas/instrumentation-equivalence.schema.json). The examiner matches both traces to the selected stimulus corpus and evaluates timing separately from functional behavior.
+
+Tagged modules: `critx-protocol::equivalence`
+
+| ID | Shall | Acceptance | Strength |
+| --- | --- | --- | --- |
+| FND-09-01 | The explicit reader shall check closed objects within the caller's JSON limits and 1 MiB, preserve the declared environment and optional timing budget, bound distinct requirement IDs to 256 and emit canonical JSON. | `critx-protocol::instrumentation_equivalence::paired_builds_round_trip_and_bind_five_originals` checks the schema, inventory digest, environment floor and omitted options. `critx-protocol::instrumentation_equivalence::the_reader_bounds_closed_objects_and_requirement_ids` exercises byte, depth, shape and count refusals. | ![](ranks/v2.svg) `V2` |
+| FND-09-02 | The builds shall have different keys and SHA-256 digests. Traces shall have different keys. Bindings shall agree by key and exclude the inventory. Shared mutable control state, control-loop allocation, worst-case execution time claims, certification and authorization shall all be false. | `critx-protocol::instrumentation_equivalence::distinct_artifacts_can_produce_identical_trace_bytes` checks both artifact substitutions, trace identity and conflicting bindings. `critx-protocol::instrumentation_equivalence::isolation_and_authority_flags_must_be_present_and_false` changes or removes each flag. | ![](ranks/v2.svg) `V2` |
+| FND-09-03 | Each JSONL stream shall contain 1–4,096 distinct stimulus IDs within 4 MiB. Trace rows shall be closed and have at most 64 integer outputs. Functional comparison shall match stimulus ID, decision, outputs, final state, latched fault and exit code independently of elapsed time and probe count. | `critx-protocol::instrumentation_equivalence::stimulus_and_trace_ids_are_unique_in_source_order` checks ordering and duplicates. `critx-protocol::instrumentation_equivalence::streams_and_output_maps_have_inclusive_limits` and `critx-protocol::instrumentation_equivalence::trace_rows_reject_ambiguous_values_and_unknown_fields` check limits and shape. `critx-protocol::instrumentation_equivalence::functional_comparison_excludes_only_timing_and_probe_counts` changes each observation. | ![](ranks/v2.svg) `V2` |
 
 ## Verification strengths
 

@@ -3,6 +3,7 @@ pub mod add;
 pub mod checks;
 mod codec;
 mod edges;
+pub mod equivalence;
 mod evidence;
 pub mod measurement;
 mod model;
@@ -126,6 +127,7 @@ pub const REFERENCE_FORMATS: &[(&str, &str)] = &[
     ("critx.review/1", "critx-protocol"),
     ("critx.review-requirements/1", "critx-protocol"),
     ("critx.target-measurement/1", "critx-protocol"),
+    ("critx.instrumentation-equivalence/1", "critx-protocol"),
     ("regen.requirement-set/1", "regen-core"),
     ("regen.outputs/1", "regen-core"),
     ("regen.glossary/1", "regen-render"),

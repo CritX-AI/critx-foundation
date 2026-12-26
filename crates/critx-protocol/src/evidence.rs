@@ -99,6 +99,21 @@ pub(super) fn field(name: &str) -> bool {
             | "min_samples"
             | "min_value"
             | "max_value"
+            | "instrumentation_kind"
+            | "uninstrumented_artifact"
+            | "instrumented_artifact"
+            | "stimulus_corpus"
+            | "uninstrumented_trace"
+            | "instrumented_trace"
+            | "isolation"
+            | "shared_mutable_control_state"
+            | "allocates_in_control_loop"
+            | "probe_sink"
+            | "timing_budget"
+            | "deadline_us"
+            | "max_overhead_us"
+            | "require_instrumented_within_deadline"
+            | "target_wcet_established"
     )
 }
 
