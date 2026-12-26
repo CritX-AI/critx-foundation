@@ -118,6 +118,7 @@ const RESERVED_IDS: &[&str] = &[
     "critx.release-authorization/2",
     "critx.review/1",
     "critx.review-requirements/1",
+    "critx.target-measurement/1",
     "regen.requirement-set/1",
     "regen.outputs/1",
     "regen.glossary/1",

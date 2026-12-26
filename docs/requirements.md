@@ -5,7 +5,7 @@ Foundation links each requirement to its implementing modules and tests using th
 <details>
 <summary>Trace audit and requirement import</summary>
 
-Run `python3 ci/check_trace.py` to check module (`Implements:`) and test (`Verifies:`) links for all 25 criteria in `FND-01` through `FND-07` across verification strengths `V2`–`V5`. The checker maps proof-bound Wire modules to Foundation IDs without changing the source bytes.
+Run `python3 ci/check_trace.py` to check module (`Implements:`) and test (`Verifies:`) links for all 28 criteria in `FND-01` through `FND-08` across verification strengths `V2`–`V5`. The checker maps proof-bound Wire modules to Foundation IDs without changing the source bytes.
 
 Add `--regen REGEN_BIN --cert CERT_BIN` to import the tables with ReGen and check each mapped ID and strength. For example, `FND-01-1` becomes `REQ-FND01-1` and retains strength `V3`. CritX CERT audits the scratch inventory, including the mapped sources, and checks the imported set's source and mapping bindings.
 
@@ -100,6 +100,18 @@ Tagged modules: `critx-protocol::verification`
 | FND-07-3 | Recipes shall have 1–256 distinct step IDs. Each step shall bound its executable name, literal arguments, sorted environment names and original bindings, require a digest for custom tools, order inputs strictly by key and declare distinct roles and paths for at least one output. Bindings for one key shall agree across steps. | `critx-protocol::verification_recipe::invocations_are_literal_bounded_and_pinned` checks tool names, pins and token boundaries. `critx-protocol::verification_recipe::collection_ceilings_apply_to_constructed_and_decoded_recipes` tests each collection limit. `critx-protocol::verification_recipe::step_roles_and_originals_are_unambiguous` checks duplicates, order and conflicting bindings. | ![](ranks/v2.svg) `V2` |
 | FND-07-4 | Model checks shall declare formal obligations at V4 or V5 and prover steps at V5. Every recipe shall set executed, certified and authorized to false. | `critx-protocol::verification_recipe::formal_steps_require_matching_strength_and_obligations` varies the requested strength and presence of obligations. `critx-protocol::verification_recipe::no_recipe_can_assert_authority` changes or omits each flag. | ![](ranks/v2.svg) `V2` |
 | FND-07-5 | Replay admission shall return Pass exactly when the caller confirms input integrity, a matching tool pin, successful completion, fulfillment of required formal obligations and output parity. | `critx-protocol::verification_recipe::replay_requires_all_five_observations` checks all 32 Boolean combinations and an equal-length report substitution. Adjacent Kani harnesses specify the same admission rule and the effect of missing unwinding or axiom checks. | ![](ranks/v2.svg) `V2` |
+
+### `FND-08` — Target measurements and channel budgets
+
+The [measurement reader](../crates/critx-protocol/src/measurement.rs) checks a campaign declaration against the [contract](../crates/critx-protocol/schemas/target-measurement.schema.json). The examiner matches the originals, checks the sample population and applies the budgets in the declared clock domain.
+
+Tagged modules: `critx-protocol::measurement`
+
+| ID | Shall | Acceptance | Strength |
+| --- | --- | --- | --- |
+| FND-08-01 | The explicit reader shall enforce closed objects, caller JSON limits, a 1 MiB document ceiling and false authority flags. Artifact, stimulus and stream bindings shall agree by key and exclude the inventory itself. | `critx-protocol::target_measurement::campaign_round_trips_and_projects_its_inventory` checks the schema, canonical bytes and inventory digest. `critx-protocol::target_measurement::bounded_objects_require_false_authority` varies the limits, shape and authority. `critx-protocol::target_measurement::originals_must_agree_and_exclude_the_inventory` varies the key, length and digest. | ![](ranks/v2.svg) `V2` |
+| FND-08-02 | Each campaign shall declare 1–128 distinct channel IDs. The sequence and timestamp columns shall be distinct and excluded from channel data. Each budget shall include a unit of 1–64 UTF-8 bytes, a positive sample minimum, at least one ordered limit and at most 256 distinct requirement IDs. | `critx-protocol::target_measurement::channels_keep_distinct_roles_and_ordered_bounds` checks column collisions, duplicate IDs and missing or reversed bounds. `critx-protocol::target_measurement::channel_and_requirement_limits_are_inclusive` exercises the collection and unit limits. | ![](ranks/v2.svg) `V2` |
+| FND-08-03 | Decimal scales shall be powers of ten from 1 through 1,000,000,000. Conversion shall reject excess precision and signed 64-bit overflow. The environment check shall report whether the declared environment meets the optional minimum in ascending order of simulation, hardware bench and embedded target. | `critx-protocol::target_measurement::exact_samples_include_both_signed_endpoints` checks scale, syntax, precision and range. `critx-protocol::target_measurement::a_weaker_environment_remains_visible` checks all nine environment pairs. The adjacent Kani harness specifies the scale set and environment ordering. | ![](ranks/v2.svg) `V2` |
 
 ## Verification strengths
 

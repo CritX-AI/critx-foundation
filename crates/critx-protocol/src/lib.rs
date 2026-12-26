@@ -3,6 +3,8 @@ pub mod add;
 pub mod checks;
 mod codec;
 mod edges;
+mod evidence;
+pub mod measurement;
 mod model;
 #[cfg(feature = "review")]
 #[cfg_attr(
@@ -53,7 +55,7 @@ static LIFECYCLE: std::sync::LazyLock<[Format; 7]> = std::sync::LazyLock::new(||
     ]
 });
 
-/// Registered Wire, proof and lifecycle schemas. Select ADD, verification recipe and review readers explicitly.
+/// Registered Wire, proof and lifecycle schemas. Select standalone readers explicitly.
 pub fn formats() -> impl Iterator<Item = &'static Format> {
     critx_wire::formats()
         .chain(std::iter::once(&*PROOF))
@@ -123,6 +125,7 @@ pub const CRITIC_ANSWER_SCHEMA: &[u8] = include_bytes!("../schemas/critic-answer
 pub const REFERENCE_FORMATS: &[(&str, &str)] = &[
     ("critx.review/1", "critx-protocol"),
     ("critx.review-requirements/1", "critx-protocol"),
+    ("critx.target-measurement/1", "critx-protocol"),
     ("regen.requirement-set/1", "regen-core"),
     ("regen.outputs/1", "regen-core"),
     ("regen.glossary/1", "regen-render"),
