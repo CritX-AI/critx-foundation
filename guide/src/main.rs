@@ -82,6 +82,9 @@ fn record(file: &FileRecord, files: &[FileRecord]) -> Result<String> {
         "file-native-v2" => {
             md.push_str("\n[Compare the embedded payload with proof.json](proof.md)\n")
         }
+        "file-target-measurement" | "file-instrumentation-equivalence" => {
+            md.push_str("\n[Check the campaign and trace evidence](proof.md)\n");
+        }
         "file-proof" => md.push_str("\n[Inspect the native envelope](file-native-v2.md)\n"),
         "file-assurance-case" => md.push_str("\n[Explore the argument](assurance.md)\n"),
         _ => {}
@@ -388,11 +391,25 @@ fn assemble(stage: &Path, regen: &Path, files: &[FileRecord]) -> Result<()> {
             path,
         )?;
     }
+    let raw_tags = catalog::read(Path::new("guide/assurance-tags.json"), 16 * 1024)
+        .map_err(|error| format!("stage: cannot read guide/assurance-tags.json: {error}"))?;
+    let tag_map: std::collections::BTreeMap<String, Vec<String>> =
+        serde_json::from_value(critx_wire::parse_unique_json(raw_tags.as_bytes())?)
+            .map_err(|error| format!("stage: invalid guide/assurance-tags.json: {error}"))?;
     let mut pages = Vec::new();
     let mut page = |id: &str, slug: &str, title: &str, md: &str| -> Result<()> {
         let source = format!("pages/{id}.md");
         stage_io(fs::write(stage.join(&source), md), "write", &source)?;
-        pages.push(json!({"id":id,"title":title,"source":source,"slug":slug}));
+        let mut entry = serde_json::Map::from_iter([
+            ("id".into(), json!(id)),
+            ("title".into(), json!(title)),
+            ("source".into(), json!(source)),
+            ("slug".into(), json!(slug)),
+        ]);
+        if let Some(assurance) = tag_map.get(id).filter(|tags| !tags.is_empty()) {
+            entry.insert("assurance".into(), json!(assurance));
+        }
+        pages.push(entry);
         Ok(())
     };
     for (id, title) in [
@@ -404,7 +421,7 @@ fn assemble(stage: &Path, regen: &Path, files: &[FileRecord]) -> Result<()> {
         ("limits", "Reader limits"),
         ("lifecycle", "Trace a decision"),
         ("review", "Check a review"),
-        ("proof", "Check a verification recipe and proof receipt"),
+        ("proof", "Examine verification and target evidence"),
         ("assurance", "Assurance case"),
         ("gaps", "Evidence gaps"),
         ("catalog", "All files"),
@@ -520,20 +537,41 @@ fn assemble(stage: &Path, regen: &Path, files: &[FileRecord]) -> Result<()> {
     )
 }
 
+fn render(stage: &Path, regen: &Path) -> Result<()> {
+    prepare(stage, regen)?;
+    let status = Command::new(regen)
+        .args(["run", "--root"])
+        .arg(stage)
+        .status()
+        .map_err(|error| format!("render: cannot run ReGen: {error}"))?;
+    if !status.success() {
+        return Err(format!("render: ReGen failed ({status}), check its diagnostics").into());
+    }
+    Ok(())
+}
+
 fn run() -> Result<()> {
-    const USAGE: &str = "usage: foundation-guide NEW_STAGE REGEN_BIN";
-    let mut args = env::args_os().skip(1);
-    let output = match (args.next(), args.next(), args.next()) {
-        (Some(flag), None, None) if flag == "--help" || flag == "-h" => USAGE,
-        (Some(flag), None, None) if flag == "--version" || flag == "-V" => {
+    const USAGE: &str = "usage: foundation-guide NEW_STAGE REGEN_BIN\n       foundation-guide --regen REGEN_BIN --output NEW_STAGE";
+    let args: Vec<_> = env::args_os().skip(1).take(5).collect();
+    let output = match args.as_slice() {
+        [flag] if flag == "--help" || flag == "-h" => USAGE,
+        [flag] if flag == "--version" || flag == "-V" => {
             concat!("foundation-guide ", env!("CARGO_PKG_VERSION"))
         }
-        (Some(flag), Some(_), None)
-            if matches!(flag.to_str(), Some("--help" | "-h" | "--version" | "-V")) =>
-        {
-            return Err(USAGE.into());
+        [first, regen, second, stage] if first == "--regen" && second == "--output" => {
+            return render(Path::new(stage), Path::new(regen));
         }
-        (Some(stage), Some(regen), None) => return prepare(Path::new(&stage), Path::new(&regen)),
+        [first, stage, second, regen] if first == "--output" && second == "--regen" => {
+            return render(Path::new(stage), Path::new(regen));
+        }
+        [stage, regen]
+            if !matches!(
+                stage.to_str(),
+                Some("--help" | "-h" | "--version" | "-V" | "--regen" | "--output")
+            ) =>
+        {
+            return prepare(Path::new(stage), Path::new(regen));
+        }
         _ => return Err(USAGE.into()),
     };
     let mut out = io::stdout().lock();

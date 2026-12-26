@@ -249,10 +249,9 @@ pub(super) fn selection() -> Result<Vec<FileRecord>> {
                 .map_or(file, |(stem, _)| stem);
             let id = match (name, file) {
                 ("Packets", "profile.json") => "wire-profile".to_owned(),
-                (
-                    CASE,
-                    "schemas/add-bundle.schema.json" | "schemas/verification-recipe.schema.json",
-                ) => format!("{stem}-schema"),
+                (CASE, file) if file.starts_with("schemas/") && file.ends_with(".schema.json") => {
+                    format!("{stem}-schema")
+                }
                 (CASE, file) if file.ends_with(".rs") => format!("{}-rs", stem.replace('_', "-")),
                 (CASE, file) if file.ends_with(".py") => format!("{}-py", stem.replace('_', "-")),
                 (_, file) if file.ends_with(".bytes.json") => format!("{stem}-bytes"),
@@ -289,6 +288,12 @@ pub(super) fn selection() -> Result<Vec<FileRecord>> {
     group("Proof receipts", GOLDEN, "proof.json native-v2.json")?;
     group("ADD handoff", GOLDEN, "add-bundle.json")?;
     group("Verification recipes", GOLDEN, "verification-recipe.json")?;
+    group("Target measurements", GOLDEN, "target-measurement.json")?;
+    group(
+        "Instrumentation equivalence",
+        GOLDEN,
+        "instrumentation-equivalence.json",
+    )?;
     group(
         CASE,
         "",
@@ -298,7 +303,10 @@ pub(super) fn selection() -> Result<Vec<FileRecord>> {
         CASE,
         "crates/critx-protocol",
         "src/add.rs schemas/add-bundle.schema.json tests/add_bundle.rs \
-         src/verification.rs schemas/verification-recipe.schema.json tests/verification_recipe.rs",
+         src/verification.rs schemas/verification-recipe.schema.json tests/verification_recipe.rs \
+         src/evidence.rs \
+         src/measurement.rs schemas/target-measurement.schema.json tests/target_measurement.rs \
+         src/equivalence.rs schemas/instrumentation-equivalence.schema.json tests/instrumentation_equivalence.rs",
     )?;
     resolve(&mut files);
     Ok(files)
