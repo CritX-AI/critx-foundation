@@ -59,7 +59,7 @@ The [schema](file-verification-recipe-schema.md) also names `miri` for interpret
 
 Select `critx_protocol::verification::VerificationRecipe::decode` explicitly. It checks the [reader limits](limits.md), closed objects, tool declarations and step relationships. The fields `executed`, `certified` and `authorized` must all be false. The requested strength carries no proof credit.
 
-For an offline CERT examination, bind the recipe and its `critx.inventory/1` reference to independently selected originals. Match each input and each optional `recorded` output by logical key, length and SHA-256. Read the matched reports under the expected contracts. This examination requires no producer execution.
+For an offline CERT examination, bind the recipe and its `critx.inventory/1` reference to independently selected originals. Use `all_bindings()` to match each input and each optional `recorded` output by logical key, length and SHA-256. A repeated original appears once, even when several steps use it. Read the matched reports under the expected contracts. This examination requires no producer execution.
 
 ## Check a measurement campaign
 
@@ -67,7 +67,7 @@ Use [`TargetMeasurement::decode`](file-measurement-rs.md) for [`critx.target-mea
 
 Check `environment_satisfied()` before crediting a result. The declared minimum can be software-in-the-loop simulation, a hardware-in-the-loop bench or an embedded target, in ascending order. A weaker campaign still decodes, so the examiner can report the gap. If the declaration omits a minimum, apply the independently selected policy.
 
-Read the raw CSV or JSONL using the declared sequence, timestamp and channel columns. Check sample order, clock continuity and the minimum sample count for each channel. Convert each decimal with `parse_scaled_i64` and compare it with the inclusive integer bounds. The helper rejects overflow and excess precision. Keep a conversion refusal distinct from an observed value outside the budget.
+Read the raw CSV or JSONL using the declared sequence, timestamp and channel columns. Check sample order, clock continuity and the minimum sample count for each channel. Convert each decimal with `parse_scaled_i64`. Pass the scaled integer, observed environment and selected minimum to `ChannelBudget::sample_outcome` for the inclusive range check. The helper rejects overflow and excess precision. Keep a conversion refusal distinct from an observed value outside the budget.
 
 ### Example of a response-time limit
 
@@ -80,9 +80,33 @@ Use [`InstrumentationEquivalence::decode`](file-equivalence-rs.md) for [`critx.i
 1. Match the builds, stimulus corpus and traces from `all_bindings()` against the inventory. Check the required environment.
 2. Read the corpus with `decode_stimulus_jsonl` and each trace with `decode_trace_jsonl`. Require the same stimulus IDs in both traces and the corpus. Each reader rejects duplicates within its own stream.
 3. Pair rows by stimulus ID. `functionally_equivalent` compares the ID, decision, outputs, final state, latched fault and exit code. A missing row leaves that comparison open.
-4. Evaluate elapsed time against the deadline and overhead budget separately. If a required time is absent, leave the timing obligation open. Probe counts and elapsed time never change the functional result.
+4. Call `InstrumentationEquivalence::compare_rows` with the baseline row first. The baseline must meet the deadline. The instrumented run must also meet it when `require_instrumented_within_deadline` is true. Charge only positive overhead. A faster instrumented run costs zero. Equality with either limit passes that check.
+
+Equal build digests refuse comparison. With a timing budget, a missing elapsed time leaves the timing obligation open unless an observed breach already establishes failure. Without a budget the comparison evaluates behavior and environment alone. Apply any stricter policy requirements before crediting a result.
 
 The [paired declaration](file-instrumentation-equivalence.md) binds both builds and traces. The [comparison tests](file-instrumentation-equivalence-rs.md) vary the observations independently. Agreement covers the recorded stimuli. It establishes neither worst-case execution time nor target qualification.
+
+## Interpret the decision
+
+Both readers use `critx_protocol::MeasurementEnvironment`. An embedded target satisfies all three minimums, a hardware bench satisfies the bench and simulation levels, and a simulation satisfies only its own level. Use `OutcomeClass::combine` to accumulate checks for the same obligation.
+
+| Result | Decisive observation |
+| --- | --- |
+| `Fail` | An observed sample exceeds an inclusive bound, behavior diverges or a timing limit is breached. A weaker environment cannot hide the failure. |
+| `Unknown` | No observed check failed, but the environment is too weak or a required observation is missing. |
+| `Pass` | All selected observations agree, stay within budget and satisfy the required environment. |
+
+A single sample or row covers only that observation. Check the population and add any missing obligations before combining results. The [shared decoder](file-evidence-rs.md) requires every authority flag to be present and false. A passing gate, successful replay or passing observation cannot qualify a target, certify a result or authorize release.
+
+### Scope of the mechanical checks
+
+The [decision functions](file-formal-rs.md) operate on supplied facts without allocation. The adjacent Kani harnesses check both authority widths, the three-level order, outcome priority, inclusive signed limits and optional 64-bit timing observations. Timing uses saturating subtraction in production and widened addition in the harness. Digest equality and functional agreement enter the decision as Boolean observations.
+
+For a valid decimal scale, each factor of ten adds one trailing zero bit. The conversion applies that many checked shifts by a decimal place. Kani checks scale membership for every unsigned 64-bit value and one decimal shift for every pair of signed 64-bit inputs. It checks composition at all ten scales for every signed 8-bit coefficient and both signed 64-bit endpoints. The shift proof establishes strict order when both results fit.
+
+The [finite agreement tests](file-formal-agreement-rs.md) enumerate the authority bits, three gate statuses, 32 replay inputs, outcome pairs and environment triples. Timing combinations include absent readings, zero through three microseconds and the unsigned maximum, with every positive deadline in that set, every overhead limit, both deadline policies and an omitted budget. Channel checks include one-sided limits and the first values on either side of each signed overflow boundary.
+
+These bounds cover the decisions. The [reader tests](file-instrumentation-equivalence-rs.md) check the extraction of observations from supplied bytes. The [Wire proof results](assurance.md) have a separate input manifest.
 
 ## Compare an independent replay
 

@@ -174,7 +174,7 @@ Workspace, documentation, and consumer tests ran on Linux x86_64 (kernel 7.3, gl
 
 Kani checks primitives and kernel functions on constructed inputs, excluding full Serde parsing, packet adapters, and SHA-256 computation. Lean proves model properties that transfer to Rust only where the enumerated agreement suite exhausts the stated domain; it does not supply a general Rust refinement proof.
 
-Revision 11 of the [assurance case](assurance-case.json) links 37 solutions to the design, tests and proof records. The [guide](guide/assurance.md) explains how the measurement and instrumentation readers reject claims of authority. The [Wire proof inputs](crates/critx-wire/proofs/results/inputs.sha256) predate the two new reserved format IDs in `format.rs`. Those proof results apply to the recorded sources. The [criteria](docs/requirements.md) for target measurements (`FND-08-01` through `FND-08-03`) and instrumentation equivalence (`FND-09-01` through `FND-09-03`) carry V2 evidence. The design case excludes target-platform release execution, Domain Acceptance and publication under `AoU-5`.
+Revision 12 of the [assurance case](assurance-case.json) links 48 solutions to design, tests and proof records. The [Wire proof manifest](crates/critx-wire/proofs/results/inputs.sha256) identifies the frozen inputs. The [shared schemas](guide/wire.md) and [evidence decisions](guide/proof.md) live in Protocol. Their [criteria](docs/requirements.md) retain V2 evidence. The design case excludes target-platform release execution, Domain Acceptance and publication under `AoU-5`.
 
 ## Build the offline interactive guide
 

@@ -249,6 +249,7 @@ pub(super) fn selection() -> Result<Vec<FileRecord>> {
                 .map_or(file, |(stem, _)| stem);
             let id = match (name, file) {
                 ("Packets", "profile.json") => "wire-profile".to_owned(),
+                (CASE, "src/lib.rs") => "protocol-lib-rs".to_owned(),
                 (CASE, file) if file.starts_with("schemas/") && file.ends_with(".schema.json") => {
                     format!("{stem}-schema")
                 }
@@ -304,7 +305,10 @@ pub(super) fn selection() -> Result<Vec<FileRecord>> {
         "crates/critx-protocol",
         "src/add.rs schemas/add-bundle.schema.json tests/add_bundle.rs \
          src/verification.rs schemas/verification-recipe.schema.json tests/verification_recipe.rs \
-         src/evidence.rs \
+         src/evidence.rs src/formal.rs tests/formal_agreement.rs \
+         src/lib.rs src/contracts.rs tests/schema_agreement.rs tests/golden/schemas.json \
+         schemas/policy.schema.json schemas/test-discovery.schema.json \
+         schemas/assurance-case.schema.json schemas/assurance-set.schema.json schemas/examination.schema.json \
          src/measurement.rs schemas/target-measurement.schema.json tests/target_measurement.rs \
          src/equivalence.rs schemas/instrumentation-equivalence.schema.json tests/instrumentation_equivalence.rs",
     )?;

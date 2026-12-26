@@ -4,7 +4,7 @@ Use `critx-protocol` when you need to check a proof receipt against a pinned con
 
 Built over `critx-wire`, `critx-protocol` provides shared lifecycle record codecs, binding validation, and packaged schemas. `formats()` binds each registered record ID to its exact packaged schema bytes. Select the ADD, recipe, measurement, equivalence and review readers explicitly. Identifiers referenced in module and test doc comments are defined in the Foundation repository's `docs/requirements.md`.
 
-`REFERENCE_FORMATS` lists `critx.assurance-case/2`, `critx.assurance-set/1`, and `critx.assurance-set-refresh/1` as references owned by `critx-workflow`. Wire reserves these names so packet profiles cannot redefine them. Foundation does not decode these records.
+Use `contracts` for the policy, test discovery, assurance case, assurance set and examination IDs and Draft 2020-12 schema bytes. `formats()` registers them alongside the standalone evidence schemas. `REFERENCE_FORMATS` lists names outside the registry, including Workflow’s `critx.assurance-set-refresh/1`. Select the expected reader independently of packet profile names.
 
 ## Requirements and versioning
 
@@ -14,7 +14,7 @@ Before 1.0, a `0.3.z` release only restores the documented contract, while addin
 
 ## Check an Assurance-Driven Design handoff
 
-When Workflow hands a change to an offline CERT examiner, both sides need to identify the same assurance case, repository graph and supporting evidence. Use `critx_protocol::add::AddBundle` for `critx.add-bundle/1` with the default features. The standalone reader sits outside `formats()`, `REFERENCE_FORMATS` and the lifecycle decoder.
+When Workflow hands a change to an offline CERT examiner, both sides need to identify the same assurance case, repository graph and supporting evidence. Use `critx_protocol::add::AddBundle` for `critx.add-bundle/1` with the default features. The standalone reader checks the registered bundle shape independently of the lifecycle decoder. One gate may bind recipes, measurements and instrumentation comparisons together.
 
 Start with the [example bundle](tests/golden/add-bundle.json). Its two gates repeat the case and graph bindings. Together with `critx-guidelines.lock`, these produce three inventory entries. Supply the immutable originals separately and check every entry against the selected view.
 
@@ -43,7 +43,7 @@ A deferred gate needs a note beginning with `J-DEFERRED: `. Stale forged notes p
 
 ## Check a verification recipe
 
-Use `verification::VerificationRecipe::decode(bytes, &limits)` to read [`critx.verification-recipe/1`](schemas/verification-recipe.schema.json) with the default features. The [fixture](tests/golden/verification-recipe.json) covers C, C++ and Rust. The reader applies the caller's JSON limits within 1 MiB, rejects duplicate decoded keys and checks relationships between steps. Call `validate` after constructing a recipe in Rust. `encode` validates before producing canonical JSON. Plain Serde deserialization checks object shape only.
+Use `verification::VerificationRecipe::decode(bytes, &limits)` to read [`critx.verification-recipe/1`](schemas/verification-recipe.schema.json) with the default features. The [fixture](tests/golden/verification-recipe.json) covers C, C++ and Rust. The reader applies the caller's JSON limits within 1 MiB, rejects duplicate decoded keys and checks relationships between steps. Call `validate` after constructing a recipe in Rust. `encode` validates before producing canonical JSON. The recipe and its authority boundary omit public Serde deserialization. `all_bindings()` returns the inputs and recorded outputs by key.
 
 A recipe describes up to 256 ordered steps. Each tool takes up to 128 literal arguments and 64 strictly sorted environment names. Each step allows 1,024 input and recorded output bindings combined. Compare the inventory and tool pins against independent expectations. Supply the five observations from one replay to `verification::admit_replay_step`. The library performs no execution, and the recipe's `executed`, `certified` and `authorized` fields must all be false.
 
@@ -61,7 +61,7 @@ Use `equivalence::InstrumentationEquivalence::decode(bytes)` for [`critx.instrum
 
 Use `equivalence::decode_stimulus_jsonl` for the corpus and `equivalence::decode_trace_jsonl` for each trace. Each stream admits up to 4 MiB and 1–4,096 distinct stimulus IDs. The corpus may contain scenario fields and blank lines. Traces require one closed object per line. Match both ID populations to the corpus before pairing observations. `EquivalenceTraceRow::functionally_equivalent` checks the stimulus, decision, outputs, final state, fault latch and exit code. Assess elapsed time and probe count separately.
 
-Both readers use the default features. Use `decode_with_limits(bytes, &limits)` to narrow the Wire budgets within the 1 MiB declaration ceiling. `validate()`, `encode()` and `all_bindings()` check constructed records too. The two formats appear in `REFERENCE_FORMATS` and remain outside the lifecycle decoder and `formats()`. All authority flags must be false.
+Both readers use the default features. Use `decode_with_limits(bytes, &limits)` to narrow the Wire budgets within the 1 MiB declaration ceiling. `validate()`, `encode()` and `all_bindings()` check constructed records too. Both schemas appear in `formats()`. Both readers use `critx_protocol::MeasurementEnvironment`. Use `ChannelBudget::sample_outcome` or `InstrumentationEquivalence::compare_rows` to evaluate one observation. `OutcomeClass::combine` gives failure precedence over unknown and unknown precedence over pass. All authority flags must be false.
 
 ## Check a saved review
 
