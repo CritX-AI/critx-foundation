@@ -172,13 +172,13 @@ Workspace, documentation, and consumer tests ran on Linux x86_64 (kernel 7.3, gl
 
 Kani checks primitives and kernel functions on constructed inputs, excluding full Serde parsing, packet adapters, and SHA-256 computation. Lean proves model properties that transfer to Rust only where the enumerated agreement suite exhausts the stated domain; it does not supply a general Rust refinement proof.
 
-Revision 9 of the [assurance case](assurance-case.json) ([guide chapter](guide/assurance.md)) binds 28 design, test and proof records. Under `G9`, `G21` covers ADD handoffs and `G22` covers the verification recipe and replay decision. The Wire proof records describe the [inputs used for those runs](crates/critx-wire/proofs/results/inputs.sha256). They predate the reserved recipe identifier and exclude the Protocol kernel. Target-platform release execution, Domain Acceptance and `AoU-5` publication remain outside the repository design case.
+Revision 10 of the [assurance case](assurance-case.json) ([guide chapter](guide/assurance.md)) binds 28 design, test and proof records. Under `G9`, `G21` covers ADD handoffs and `G22` covers the verification recipe and replay decision. The Wire proof records describe the [inputs used for those runs](crates/critx-wire/proofs/results/inputs.sha256) and exclude the Protocol kernel. Target-platform release execution, Domain Acceptance and `AoU-5` publication remain outside the repository design case.
 
 ## Build the offline interactive guide
 
 The [offline guide](guide/home.md) presents Foundation's design philosophy, core values, assurance-driven design loop, enabling mechanisms, GSN assurance diagram, downloadable fixture originals, and browser-free text inventory (`agents/all.txt`).
 
-Prerequisites: the pinned Rust toolchain, a populated Cargo cache, and ReGen 2.1+ (default features, or at least `documentation` and `scss`). Replace `REGEN_BIN` with the ReGen executable and `NEW_STAGE` with a directory that does not yet exist under an existing parent.
+Prerequisites: the pinned Rust toolchain, a populated Cargo cache, and ReGen 2.2+ (default features, or at least `documentation` and `scss`). Replace `REGEN_BIN` with the ReGen executable and `NEW_STAGE` with a directory that does not yet exist under an existing parent.
 
 1. Stage the guide sources and generated pages from the repository root:
 

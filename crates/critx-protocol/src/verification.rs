@@ -324,7 +324,6 @@ impl VerificationRecipe {
     pub fn decode(bytes: &[u8], limits: &Limits) -> P<Self> {
         let json = JsonLimits {
             max_bytes: limits.json.max_bytes.min(MAX_VERIFICATION_RECIPE_BYTES),
-            max_container_entries: limits.json.max_container_entries.min(MAX_BINDINGS_PER_STEP),
             ..limits.json
         };
         let value =

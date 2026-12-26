@@ -6,8 +6,8 @@
     "subject": "Original byte bindings, flat inventories, bounded decoders, lifecycle validation, ADD handoffs and verification recipes in critx-wire and critx-protocol",
     "root_goal": "G1",
     "revision": {
-      "number": 9,
-      "predecessor_sha256": "sha256:36862189505d703e99d53bae56903ff040d98b2c10aa005ccb31d25445e365a2"
+      "number": 10,
+      "predecessor_sha256": "sha256:b0bb2331aaad91d22e9dc138b108a20adac825acf80656bf9ecfd392198b0db4"
     },
     "modules": []
   },
@@ -32,7 +32,7 @@
     {
       "id": "C3",
       "kind": "context",
-      "statement": "This case covers repository design and cited evidence. Wire proof results concern the recorded inputs, including the Linux x86_64 ASCII reference checks through 257 bytes with label \"field\". Those inputs predate the reserved recipe ID. They exclude the Protocol readers and replay kernel. Target-OS release execution, Domain Acceptance and AoU-5 publication remain separate.",
+      "statement": "This case covers repository design and cited evidence. Wire proof results concern the recorded inputs, including the Linux x86_64 ASCII reference checks through 257 bytes with label \"field\", and exclude the Protocol readers and replay kernel. Target-OS release execution, Domain Acceptance and AoU-5 publication remain separate.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -399,7 +399,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/verification.rs",
-        "sha256": "sha256:fde76ce7e68dd9b4ec95d6d5178ca864098ac7845714236238a993ae3847caf2",
+        "sha256": "sha256:251babb1f38584c608439fb3168e26c007866d8729671e4b4fa3e25eec10cb58",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -429,7 +429,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/tests/verification_recipe.rs",
-        "sha256": "sha256:5bacffe2d6679dcd3ecca010d51e22aa7e53475cca81e75b9766e3587429cb35",
+        "sha256": "sha256:077c72d72e38f507031352e3548da9401b0ccac6b262f25201a1d0e1659648d1",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"

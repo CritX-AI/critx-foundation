@@ -1,10 +1,10 @@
 # Foundation assurance case
 
-Revision 9 of [assurance-case.json](file-assurance-case.md) binds 28 design, test and formal proof records (`Sn1` through `Sn28`). Inspect the [gap list](gaps.md) for missing or changed originals.
+Revision 10 of [assurance-case.json](file-assurance-case.md) binds 28 design, test and formal proof records (`Sn1` through `Sn28`). Inspect the [gap list](gaps.md) for missing or changed originals.
 
 ## Scope and authority boundaries
 
-Workflow and CERT share readers, so the examiner selects the expected originals, policy, reader and tool independently of the supplier (`C1`, `A1`). The Wire proof records (`Sn21`, `Sn22`) cover the recorded inputs, which predate the reserved verification recipe identifier. The Linux `x86_64` Kani checks cover ASCII references through 257 bytes with the label `"field"`. The Rust-to-Lean comparison covers 1,982,450 vectors. Neither covers Protocol replay. Target-platform release execution, Domain Acceptance and publication remain outside this design case (`C3`).
+Workflow and CERT share readers, so the examiner selects the expected originals, policy, reader and tool independently of the supplier (`C1`, `A1`). The Wire proof records (`Sn21`, `Sn22`) cover the frozen `critx-wire` inputs: the Linux `x86_64` Kani checks cover ASCII references through 257 bytes with the label `"field"`, and the Rust-to-Lean comparison covers 1,982,450 vectors. Neither covers Protocol replay. Target-platform release execution, Domain Acceptance and publication remain outside this design case (`C3`).
 
 ## Defeating self-authorizing handoffs
 

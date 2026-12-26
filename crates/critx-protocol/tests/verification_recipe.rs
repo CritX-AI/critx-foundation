@@ -51,8 +51,13 @@ fn refused<T>(result: P<T>, code: Code, pointer: &str) -> Result {
 
 fn reject_constructed(recipe: &VerificationRecipe) -> Result {
     let error = recipe.validate().err().ok_or("accepted invalid recipe")?;
-    assert_eq!(recipe.encode(), Err(error));
-    assert!(decode_value(&serde_json::to_value(recipe)?)?.is_err());
+    assert_eq!(recipe.encode(), Err(error.clone()));
+    let decoded = decode_value(&serde_json::to_value(recipe)?)?;
+    if error.code == Code::Limit {
+        assert_eq!(decoded, Err(error));
+    } else {
+        assert!(decoded.is_err());
+    }
     Ok(())
 }
 

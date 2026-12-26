@@ -1,129 +1,160 @@
 # Assurance-driven design
 
-A parser can reject a 1,025-byte document delivered in a single read and still accept those exact bytes when a transport splits them across two reads. Assurance-driven design treats every consequential or severe change as an explicit assurance delta: you state the falsifiable claim, its operating assumptions, and a discriminating counter-observation before editing code, then bind every resulting check and review to unmodified original bytes.
+Software and systems projects rarely fail because teams ran zero tests; they fail because design complexity outruns what the checks actually establish. Requirements and deployment constraints drop silently across incompatible toolchains, authors and coding agents grade their own changes, and passing host suites mask unmeasured hardware timing, resource limits, or physical operating bounds.
 
-## Worked assurance delta: one limit across two reads
+Assurance-driven design shapes the engineering process around one discipline: state a falsifiable claim, its operating boundaries, and a discriminating counter-observation before changing the system, scale design complexity only along what can be verified, and keep automated evidence strictly separate from human decisions.
 
-Splitting an input stream after byte 1,024 exposes any counter that resets between read calls. In the four-view argument below, the [document-limit claim](#doc-diagram-1-view-claims) drives both the [caller and repository-graph scope](#doc-diagram-1-view-transform-and-graph) and the [frozen offline handoff](#doc-diagram-1-view-offline-gate) before any test runs.
+## Shape the engineering lifecycle around falsifiable claims
+
+Rather than treating assurance as an end-of-release audit dossier, assurance-driven design runs as a closed engineering loop across every consequential change. Each stage produces concrete inputs for the next and feeds unresolved field or target boundaries back into scope definition.
 
 ```regen-diagram
 {
   "format": "regen.diagram/1",
-  "id": "foundation-add-loop",
-  "title": "One limit across two reads",
-  "description": "A proposed assurance delta for REQ-READER-1 before test execution.",
-  "root": "root",
+  "id": "foundation-add-process",
+  "title": "The assurance-driven engineering loop",
+  "description": "Select any stage to see how claims, criticism, implementation, independent examination, and human judgment connect.",
+  "root": "loop",
   "views": [
     {
-      "id": "root",
-      "title": "Reader handoff",
-      "description": "Open a branch to inspect the discriminating read schedules, caller impact, or non-self-authorizing bundle.",
+      "id": "loop",
+      "title": "Closed-loop engineering process",
+      "description": "Design scope is bounded up front by what the team can challenge, trace, and independently verify.",
       "size": "fit",
-      "layout": {"kind": "assurance_case"},
+      "layout": {"kind": "architecture", "direction": "right"},
       "nodes": [
-        {"id": "Handoff", "label": "The handoff covers the split read", "focal": true, "data": {"kind": "goal", "statement": "The delivery supports the 1,024-byte document-limit claim across single-read and split-read schedules.", "status": "in_progress"}},
-        {"id": "Scope", "label": "One document per stream", "data": {"kind": "context", "statement": "REQ-READER-1 caps a document at 1,024 raw bytes on streams carrying one otherwise valid document."}},
-        {"id": "Plan", "label": "Follow the claim to frozen bytes", "data": {"kind": "strategy", "statement": "Separate document length from per-read chunk length, trace every caller of the shared reader, and verify the handoff bundle offline.", "status": "in_progress"}},
-        {"id": "Claim", "label": "Both schedules share one limit", "child": "claims", "data": {"kind": "goal", "statement": "The reader enforces one cumulative 1,024-byte ceiling across single and chunked reads.", "status": "not_run"}},
-        {"id": "Impact", "label": "Checks reach every caller", "child": "transform-and-graph", "data": {"kind": "goal", "statement": "Derived fixtures and checks exercise both CLI and MCP callers on the selected runner cells.", "status": "not_run"}},
-        {"id": "Gate", "label": "Handoff binds examined bytes", "child": "offline-gate", "data": {"kind": "goal", "statement": "critx.add-bundle/1 binds observations, graph freshness, and review records without self-asserting human authority.", "status": "not_run"}}
+        {"id": "frame", "label": "01 Frame claim & bounds", "description": "Name the system or software property that must hold, the operating environment it assumes, the required verification tier (V1–V5), and an observation that would prove it wrong."},
+        {"id": "challenge", "label": "02 Challenge the plan", "description": "An independent critic examines whether the proposed architecture and checks expose plausible failure modes before implementation begins."},
+        {"id": "build", "label": "03 Build & propagate", "description": "Implement the change, project specifications and deployments deterministically, and trace affected callers and design notes across the repository graph."},
+        {"id": "examine", "label": "04 Verify & examine", "description": "Execute proportionate tests, static analyzers, model checkers, or proofs, then reconcile full populations and open obligations over unmodified original bytes."},
+        {"id": "decide", "label": "05 Weigh & decide", "description": "Accountable domain engineers inspect verified software facts alongside open hardware or operational assumptions to decide acceptance or release."}
       ],
       "edges": [
-        {"id": "scope", "from": "Handoff", "to": "Scope", "relation": "in_context_of"},
-        {"id": "approach", "from": "Handoff", "to": "Plan", "relation": "supported_by"},
-        {"id": "claim", "from": "Plan", "to": "Claim", "relation": "supported_by"},
-        {"id": "coverage", "from": "Plan", "to": "Impact", "relation": "supported_by"},
-        {"id": "binding", "from": "Plan", "to": "Gate", "relation": "supported_by"}
-      ]
-    },
-    {
-      "id": "claims",
-      "title": "Document limit",
-      "description": "Keep the payload fixed at 1,025 bytes and vary the read schedule so a per-read counter cannot hide.",
-      "size": "fit",
-      "layout": {"kind": "assurance_case"},
-      "nodes": [
-        {"id": "Claim", "label": "Both schedules share one limit", "focal": true, "data": {"kind": "goal", "statement": "The reader enforces one cumulative 1,024-byte ceiling across single and chunked reads.", "status": "not_run"}},
-        {"id": "Harness", "label": "Harness observes chunk boundaries", "data": {"kind": "assumption", "statement": "The test harness forces and records read sizes at the reader boundary without coalescing buffers."}},
-        {"id": "Control", "label": "Boundary documents pass", "data": {"kind": "goal", "statement": "Valid documents of 1,023 and 1,024 bytes decode cleanly so an unconditional refusal fails the control.", "status": "not_run", "undeveloped": true}},
-        {"id": "Refusal", "label": "Byte 1,025 triggers refusal", "data": {"kind": "goal", "statement": "A 1,025-byte read and a 1,024-plus-1 split read return the same typed limit refusal.", "status": "not_run", "undeveloped": true}},
-        {"id": "Reset", "label": "Counter resets per read", "data": {"kind": "goal", "statement": "If each read restarts the byte count, both chunks fit below 1,024 bytes and an oversized payload passes.", "status": "unknown", "undeveloped": true}}
-      ],
-      "edges": [
-        {"id": "boundary", "from": "Claim", "to": "Harness", "relation": "in_context_of"},
-        {"id": "control", "from": "Claim", "to": "Control", "relation": "supported_by"},
-        {"id": "refusal", "from": "Claim", "to": "Refusal", "relation": "supported_by"},
-        {"id": "defeater", "from": "Reset", "to": "Refusal", "relation": "challenges"}
-      ]
-    },
-    {
-      "id": "transform-and-graph",
-      "title": "Caller and projection scope",
-      "description": "Preserve byte units across fixture generation and trace the shared reader to every entry point.",
-      "size": "fit",
-      "layout": {"kind": "assurance_case"},
-      "nodes": [
-        {"id": "Impact", "label": "Checks reach every caller", "focal": true, "data": {"kind": "goal", "statement": "Derived fixtures and checks exercise both CLI and MCP callers on the selected runner cells.", "status": "not_run"}},
-        {"id": "Spec", "label": "ReGen preserves byte units", "data": {"kind": "goal", "statement": "Converted fixture tables and derived policies preserve raw byte lengths, split offsets, and refusal codes without loss.", "status": "not_run", "undeveloped": true}},
-        {"id": "Graph", "label": "Repository graph links callers", "data": {"kind": "goal", "statement": "The co-forged graph connects the shared reader to CLI and MCP entry points, tests, and cumulative-byte notes.", "status": "not_run", "undeveloped": true}},
-        {"id": "Cells", "label": "Runner cells execute bound fixtures", "data": {"kind": "goal", "statement": "Staged runner cells execute both callers against the exact fixture digests under the 1,024-byte ceiling.", "status": "not_run", "undeveloped": true}}
-      ],
-      "edges": [
-        {"id": "unit", "from": "Impact", "to": "Spec", "relation": "supported_by"},
-        {"id": "paths", "from": "Impact", "to": "Graph", "relation": "supported_by"},
-        {"id": "runs", "from": "Impact", "to": "Cells", "relation": "supported_by"}
-      ]
-    },
-    {
-      "id": "offline-gate",
-      "title": "Offline handoff gate",
-      "description": "Foundation's protocol reader enforces structural and authority boundaries before CERT credits the delivery.",
-      "size": "fit",
-      "layout": {"kind": "assurance_case"},
-      "nodes": [
-        {"id": "Gate", "label": "Handoff binds examined bytes", "focal": true, "data": {"kind": "goal", "statement": "critx.add-bundle/1 binds observations, graph freshness, and review records without self-asserting human authority.", "status": "not_run"}},
-        {"id": "Owner", "label": "Sovereign human decisions", "data": {"kind": "context", "statement": "Named human owners decide Domain Acceptance and AoU-5 release authorization outside automated gates."}},
-        {"id": "Bundle", "label": "AddBundle enforces consistency", "data": {"kind": "goal", "statement": "AddBundle::decode reconciles counts, blocks stale notes or open challenges, and rejects true authority flags.", "status": "not_run", "undeveloped": true}},
-        {"id": "Exam", "label": "CERT verifies frozen originals", "data": {"kind": "goal", "statement": "Offline examination compares every RecordRef against the sealed inventory without running producers.", "status": "not_run", "undeveloped": true}}
-      ],
-      "edges": [
-        {"id": "authority", "from": "Gate", "to": "Owner", "relation": "in_context_of"},
-        {"id": "originals", "from": "Gate", "to": "Bundle", "relation": "supported_by"},
-        {"id": "examination", "from": "Gate", "to": "Exam", "relation": "supported_by"}
+        {"id": "e1", "from": "frame", "to": "challenge", "description": "Frozen claim & risk floor"},
+        {"id": "e2", "from": "challenge", "to": "build", "description": "Approved plan & counter-checks"},
+        {"id": "e3", "from": "build", "to": "examine", "description": "Original bytes & verification recipe"},
+        {"id": "e4", "from": "examine", "to": "decide", "description": "Examined facts & visible open gaps"},
+        {"id": "e5", "from": "decide", "to": "frame", "description": "New target bounds & residual risks"}
       ]
     }
   ]
 }
 ```
 
-## 01 State the claim and falsifying observation first
+## 01 Separate software verification from system and hardware bounds
 
-Before dispatching an implementation worker, record what must hold, under which environment assumptions it holds, and which observation would prove the design wrong. Freezing positive controls alongside the split-read boundary prevents an overly broad refusal or a coalesced buffer from masquerading as a fix:
+In real systems — from embedded controllers and medical equipment to distributed infrastructure — a passing host test suite covers software behavior under simulated inputs, never the full physical or operational environment. Assurance-driven design decomposes system goals explicitly so verified software claims close cleanly while hardware timing, calibration, or operational obligations remain visible until measured on the target.
 
-| Bytes at the reader | Expected observation | Fault exposed |
+Open the branches in the argument diagram below to inspect how software verification routes and target-environment obligations stay distinct under one system claim, and how explicit challenges prevent skipped test suites or unmeasured hardware bounds from disappearing into aggregate pass counts.
+
+```regen-diagram
+{
+  "format": "regen.diagram/1",
+  "id": "foundation-add-system-split",
+  "title": "System and software claim decomposition",
+  "description": "Drill into the software verification branch, the target-environment branch, or the non-self-authorizing handoff.",
+  "root": "system",
+  "views": [
+    {
+      "id": "system",
+      "title": "System delivery argument",
+      "description": "A system claim requires both verified software behavior and substantiated target-environment bounds.",
+      "size": "fit",
+      "layout": {"kind": "assurance_case"},
+      "nodes": [
+        {"id": "Top", "label": "System change is safe to integrate", "focal": true, "data": {"kind": "goal", "statement": "The delivered change satisfies its functional and safety obligations within the declared operating envelope.", "status": "in_progress"}},
+        {"id": "Env", "label": "Declared operating envelope", "data": {"kind": "context", "statement": "Target platform, timing budget, resource ceilings, and physical or operational preconditions are stated explicitly in the claim."}},
+        {"id": "Split", "label": "Argue software and target bounds separately", "data": {"kind": "strategy", "statement": "Establish software correctness through proportionate V1–V5 checks while tracking hardware, timing, and operational measurements as distinct obligations.", "status": "in_progress"}},
+        {"id": "Sw", "label": "Software logic meets specification", "child": "software", "data": {"kind": "goal", "statement": "Implementation satisfies functional invariants, resource bounds, and failure-handling rules across all affected entry points.", "status": "supported"}},
+        {"id": "Hw", "label": "Target & operational bounds hold", "child": "target", "data": {"kind": "goal", "statement": "Installed execution timing, hardware interfaces, and site operating assumptions are measured on the target system.", "status": "in_progress"}},
+        {"id": "Pkg", "label": "Handoff preserves independent auditability", "child": "handoff", "data": {"kind": "goal", "statement": "Every check, transformation, and review binds to unmodified original bytes without self-asserting human release authority.", "status": "supported"}}
+      ],
+      "edges": [
+        {"id": "c1", "from": "Top", "to": "Env", "relation": "in_context_of"},
+        {"id": "s1", "from": "Top", "to": "Split", "relation": "supported_by"},
+        {"id": "g1", "from": "Split", "to": "Sw", "relation": "supported_by"},
+        {"id": "g2", "from": "Split", "to": "Hw", "relation": "supported_by"},
+        {"id": "g3", "from": "Split", "to": "Pkg", "relation": "supported_by"}
+      ]
+    },
+    {
+      "id": "software",
+      "title": "Proportionate software verification",
+      "description": "Combine complementary verification pillars and challenge silent skips or unexercised paths.",
+      "size": "fit",
+      "layout": {"kind": "assurance_case"},
+      "nodes": [
+        {"id": "Sw", "label": "Software logic meets specification", "focal": true, "data": {"kind": "goal", "statement": "Implementation satisfies functional invariants, resource bounds, and failure-handling rules across all affected entry points.", "status": "supported"}},
+        {"id": "Tier", "label": "Verification tier matched to risk", "data": {"kind": "context", "statement": "Routine changes run targeted tests and static checks (V2–V3); high-consequence kernels add bounded model checking or mechanized proofs (V4–V5)."}},
+        {"id": "Tests", "label": "Behavioral & boundary tests pass", "data": {"kind": "solution", "statement": "Discovered unit, integration, and negative control suites execute completely and match recorded outcomes.", "status": "supported"}},
+        {"id": "Analysis", "label": "Static & formal checks hold", "data": {"kind": "solution", "statement": "Static analyzers, bounded model checkers, or theorem provers establish absence of targeted fault classes within stated bounds.", "status": "supported"}},
+        {"id": "SkipDef", "label": "Missing toolchain skips a test binary", "data": {"kind": "goal", "statement": "If a runner lacks an optional compiler or exits early, unexecuted suites could hide behind passing checks.", "status": "challenged"}},
+        {"id": "PopCheck", "label": "Independent population reconciliation", "data": {"kind": "solution", "statement": "Offline examination compares independently discovered test populations against executed runs and flags any omitted suite.", "status": "supported"}}
+      ],
+      "edges": [
+        {"id": "sw-c", "from": "Sw", "to": "Tier", "relation": "in_context_of"},
+        {"id": "sw-1", "from": "Sw", "to": "Tests", "relation": "supported_by"},
+        {"id": "sw-2", "from": "Sw", "to": "Analysis", "relation": "supported_by"},
+        {"id": "sw-d", "from": "SkipDef", "to": "Tests", "relation": "challenges"},
+        {"id": "sw-r", "from": "SkipDef", "to": "PopCheck", "relation": "supported_by"}
+      ]
+    },
+    {
+      "id": "target",
+      "title": "Target and operational bounds",
+      "description": "Keep unmeasured physical, timing, and clinical or field obligations visibly open until target testing closes them.",
+      "size": "fit",
+      "layout": {"kind": "assurance_case"},
+      "nodes": [
+        {"id": "Hw", "label": "Target & operational bounds hold", "focal": true, "data": {"kind": "goal", "statement": "Installed execution timing, hardware interfaces, and site operating assumptions are measured on the target system.", "status": "in_progress"}},
+        {"id": "HostTrap", "label": "Host simulation cannot measure physical drift", "data": {"kind": "assumption", "statement": "Host runners validate control logic but cannot observe target bus latency, sensor wear, or environmental friction."}},
+        {"id": "Timing", "label": "Worst-case target timing measured", "data": {"kind": "goal", "statement": "Hardware-in-the-loop execution confirms deadline margins under peak load.", "status": "not_run", "undeveloped": true}},
+        {"id": "Field", "label": "Operational preconditions confirmed", "data": {"kind": "goal", "statement": "Deployment environment, calibration state, and operator procedures match the frozen assumptions.", "status": "not_run", "undeveloped": true}}
+      ],
+      "edges": [
+        {"id": "hw-a", "from": "Hw", "to": "HostTrap", "relation": "in_context_of"},
+        {"id": "hw-1", "from": "Hw", "to": "Timing", "relation": "supported_by"},
+        {"id": "hw-2", "from": "Hw", "to": "Field", "relation": "supported_by"}
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": "Non-self-authorizing handoff",
+      "description": "Bind plans, transformations, graph freshness, and reviews to raw bytes while reserving sign-off for humans.",
+      "size": "fit",
+      "layout": {"kind": "assurance_case"},
+      "nodes": [
+        {"id": "Pkg", "label": "Handoff preserves independent auditability", "focal": true, "data": {"kind": "goal", "statement": "Every check, transformation, and review binds to unmodified original bytes without self-asserting human release authority.", "status": "supported"}},
+        {"id": "Human", "label": "Accountable human sign-off", "data": {"kind": "context", "statement": "Domain Acceptance and release authorization are recorded by named human owners outside producer payloads."}},
+        {"id": "Bundle", "label": "Sealed inventory & ADD bundle", "data": {"kind": "solution", "statement": "critx.inventory/1 and critx.add-bundle/1 reconcile trace counts, stale notes, open challenges, and SHA-256 bindings.", "status": "supported"}},
+        {"id": "Offline", "label": "Producer-free examination & replay", "data": {"kind": "solution", "statement": "CritX CERT verifies recorded artifacts offline and optionally repeats pinned verification recipes in an isolated workspace.", "status": "supported"}}
+      ],
+      "edges": [
+        {"id": "pk-c", "from": "Pkg", "to": "Human", "relation": "in_context_of"},
+        {"id": "pk-1", "from": "Pkg", "to": "Bundle", "relation": "supported_by"},
+        {"id": "pk-2", "from": "Pkg", "to": "Offline", "relation": "supported_by"}
+      ]
+    }
+  ]
+}
+```
+
+## 02 Keep specifications, transformations, and code aligned as systems evolve
+
+Engineering drift accumulates at handoff seams: a requirement table moves into an issue tracker, a deployment manifest is rewritten for a new orchestrator, or a shared module changes while architecture notes and review approvals remain frozen on yesterday's code. Assurance-driven design closes those seams continuously during development rather than reconstructing traceability after the fact:
+
+- **Deterministic artifact transformations:** When requirements, configuration policies, or deployment topologies move across formats in [ReGen](https://regen.critx.ai/), each hop records element provenance and explicit structural loss metrics, and derives matching verification policies from the same source specification.
+- **Co-forged repository impact maps:** [CritX Workflow](https://critx.ai/workflow/) links modules, callers, requirements, verification recipes, and human- or agent-authored design notes into a digest-bound graph. Modifying an interface immediately surfaces affected callers and marks any note whose underlying source bytes changed as stale.
+- **Independent criticism and byte-quoted review:** Consequential plans and patches are routed to read-only critics from an independent model family, and human technical reviews ([Check a review](review.md)) quote exact file revisions so any subsequent edit invalidates stale sign-off automatically.
+
+## 03 Enforce non-self-authorizing handoffs across teams and suppliers
+
+Whether a change stays inside one repository, attaches to an existing codebase through a zero-footprint external overlay, or crosses an organizational boundary as a supplier delivery, Foundation encodes the handoff in three verifiable contracts:
+
+| Contract | Role in the engineering process | Boundary enforced |
 | --- | --- | --- |
-| 1,023 in one read | Decode the document | Premature refusal below the ceiling |
-| 1,024 in one read | Decode the document | Off-by-one boundary refusal |
-| 1,025 in one read | Refuse with `limit` and name the budget pointer | Missing document ceiling |
-| 1,024 followed by 1 | Return the same `limit` refusal for the split stream | Per-read counter reset |
+| [`critx.inventory/1`](wire.md) and [`critx-wire.packet/1`](wire.md) | Bind every delivered source file, specification, report, and selectively redacted supplier artifact by logical key, byte length, and SHA-256. | Any silent byte rewrite, whitespace reformat, or equal-length substitution fails digest verification before content credit is granted. |
+| [`critx.verification-recipe/1`](proof.md) | Declare the pinned inputs, driver, pillar (`test`, `static_analysis`, `model_check`, `prover`), strength (`V1`–`V5`), and expected outputs for C, C++, and Rust checks. | Allows [CritX CERT](https://critx.ai/cert/) to examine recorded outputs offline with zero build tools or repeat steps independently in a clean workspace without letting the recipe pick executables. |
+| [`critx.add-bundle/1`](file-add-bundle.md) | Reconcile requirement trace coverage, repository-graph freshness, resolved challenges, transformation receipts, and review status across six assurance gates. | Rejects passing gates when stale notes or open challenges remain, and refuses any payload that self-asserts `domain_acceptance` or `release_authorized`. |
 
-Record the counter-reset hypothesis as an explicit counter-goal and freeze the table in a [plan record](file-plan.md) (`critx.plan/1`). For consequential and severe changes, an independent plan critic inspects that exact plan revision and issues an approving [critic verdict](file-critic-verdict.md) (`critx.critic-verdict/1`) before implementation begins.
-
-## 02 Propagate across projections and repository graphs
-
-Code rarely lives behind a single entry point: a shared reader, specification table, deployment topology, and policy file can drift independently unless every projection binds back to its source bytes.
-
-- ReGen converts requirement tables, deployment manifests, and policy obligations deterministically while measuring structural coverage and preserving byte-span traces.
-- CritX Workflow builds a co-forged repository graph connecting source modules, callers, invariants, tests, and GSN goals; editing the shared reader immediately selects both callers and flags any forged note whose underlying source digest changed.
-- Independent technical review ([Check a saved review](review.md)) quotes exact spans on the delivered bytes so any post-review edit automatically marks the affected review unit stale.
-
-## 03 Enforce non-self-authorizing handoffs in Foundation
-
-At candidate or release handoff, Foundation's [`critx_protocol::add::AddBundle`](file-add-rs.md) reader turns the [core values](values.md) of integrity and discernment into machine-checked invariants over [`critx.add-bundle/1`](file-add-bundle.md):
-
-1. Calling `AddBundle::decode` applies caller [JSON budgets](limits.md) within a 1 MiB ceiling and checks the closed [`add-bundle.schema.json`](file-add-bundle-schema.md) contract without fallback.
-2. The validator reconciles requirement trace totals (`covered + uncovered + deferred == total`), rejects a passing graph-impact gate whenever `stale_forged_notes` is nonzero, rejects a passing challenge gate whenever `unresolved_challenges` is nonzero, and requires `J-DEFERRED:` rationales on deferred gates.
-3. `AddBundle::all_bindings` projects every cited policy lock, assurance case, repository graph, transformation receipt, runner record, check output, and review into one deduplicated key sequence, refusing any conflicting byte length, SHA-256 digest, or role format at the same logical key.
-4. Both `AddBundle` and `AddAuthorityBoundary` omit public `serde::Deserialize` and reject any payload where `domain_acceptance` or `release_authorized` is `true` ([add_bundle.rs](file-add-bundle-rs.md), defeating `CG5` in the [Foundation assurance case](assurance.md)).
-
-Offline examination in CritX CERT verifies those bound originals against a flat [inventory](wire.md) without invoking Workflow, ReGen, or build scripts. Passing bundle examination establishes what the checks observed on the frozen bytes; named human owners still judge Domain Acceptance and [release authorization](lifecycle.md#distinguish-the-decision-from-permission) separately. See [Assurance-driven design rules](https://critx.ai/guidelines/assurance-driven-design/) in the CritX development guidelines for the normative `CX-ADD-*` enforcement table.
+Passing offline examination establishes one clear, auditable baseline: the delivered bytes satisfy the checked verification obligations under the stated assumptions, and any unmeasured target or operational goals stand in plain view. Accountable human engineers then weigh those verified facts and residual bounds to make [acceptance and release decisions](lifecycle.md).
