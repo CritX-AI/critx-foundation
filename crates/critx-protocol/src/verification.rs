@@ -280,9 +280,11 @@ impl VerificationRecipe {
 
     fn checked_bindings(&self) -> P<Bindings<'_>> {
         evidence::header(&self.format, Self::FORMAT, &self.id, &self.inventory)?;
-        if self.authority.executed || self.authority.certified || self.authority.authorized {
-            return Err(conflict("/authority"));
-        }
+        let flags = &self.authority;
+        evidence::authority(
+            "/authority",
+            [flags.executed, flags.certified, flags.authorized],
+        )?;
         if self.steps.is_empty() {
             return Err(malformed("/steps"));
         }
@@ -552,7 +554,13 @@ mod proofs {
     #[kani::proof]
     #[kani::unwind(1)]
     fn pass_requires_every_observation() {
-        let [inputs, tool, complete, formal, parity]: [bool; 5] = kani::any();
+        let (inputs, tool, complete, formal, parity) = (
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            kani::any(),
+        );
         let verdict = admit_replay_step(inputs, tool, complete, formal, parity);
         kani::cover!(verdict == ReplayVerdict::Pass);
         kani::cover!(verdict == ReplayVerdict::IncompleteExecution);
@@ -568,7 +576,7 @@ mod proofs {
     #[kani::proof]
     #[kani::unwind(1)]
     fn missing_unwinding_or_axiom_check_blocks_pass() {
-        let [unwinding, axioms]: [bool; 2] = kani::any();
+        let (unwinding, axioms) = (kani::any(), kani::any());
         let verdict = admit_replay_step(true, true, true, unwinding && axioms, true);
         kani::cover!(!unwinding && axioms);
         kani::cover!(unwinding && !axioms);

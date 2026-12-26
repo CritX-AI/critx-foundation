@@ -89,6 +89,14 @@ pub(super) fn conflict(at: impl Into<String>) -> Refusal {
     Refusal::new(Code::InvalidRelationship, None, at)
 }
 
+pub(super) fn authority<const N: usize>(at: &'static str, flags: [bool; N]) -> P<()> {
+    if crate::formal::admit_authority_flags(flags) {
+        Ok(())
+    } else {
+        Err(conflict(at))
+    }
+}
+
 // Only protocol field names and array offsets can appear in diagnostics.
 pub(super) fn field(name: &str) -> bool {
     matches!(

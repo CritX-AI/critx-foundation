@@ -25,22 +25,8 @@ pub const MAX_TARGET_MEASUREMENT_BYTES: usize = 1024 * 1024;
 pub const MAX_CHANNELS: usize = 128;
 const BYTE_LIMIT: &str = "/limits/measurement/max_bytes";
 
-/// Declaration order defines the minimum environment check for both readers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-#[serde(rename_all = "snake_case")]
-pub enum MeasurementEnvironment {
-    SilSimulation,
-    HilBench,
-    EmbeddedTarget,
-}
-
-impl MeasurementEnvironment {
-    #[must_use]
-    pub const fn satisfies(self, required: Self) -> bool {
-        self as u8 >= required as u8
-    }
-}
+use crate::formal::{self, OutcomeClass};
+pub use crate::formal::{MeasurementEnvironment, is_valid_decimal_scale};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -189,10 +175,11 @@ impl TargetMeasurement {
             &self.id,
             &self.inventory,
         )?;
-        if self.authority.target_qualified || self.authority.certified || self.authority.authorized
-        {
-            return Err(conflict("/authority"));
-        }
+        let flags = &self.authority;
+        evidence::authority(
+            "/authority",
+            [flags.target_qualified, flags.certified, flags.authorized],
+        )?;
         let p = &self.provenance;
         identifier(&p.target_id, "/provenance/target_id")?;
         identifier(&p.clock_domain, "/provenance/clock_domain")?;
@@ -233,14 +220,22 @@ impl TargetMeasurement {
 
     #[must_use]
     pub const fn environment_satisfied(&self) -> bool {
-        match self.required_environment {
-            Some(required) => self.environment.satisfies(required),
-            None => true,
-        }
+        self.environment.meets(self.required_environment)
     }
 }
 
 impl ChannelBudget {
+    /// Check one scaled sample. The caller checks the population separately.
+    #[must_use]
+    pub fn sample_outcome(
+        &self,
+        scaled: i64,
+        observed: MeasurementEnvironment,
+        required: Option<MeasurementEnvironment>,
+    ) -> OutcomeClass {
+        formal::channel_outcome(scaled, self.min_value, self.max_value, observed, required)
+    }
+
     fn check(&self, at: &str, samples: &SampleStreamBinding) -> P<()> {
         identifier(&self.id, &format!("{at}/id"))?;
         identifier(&self.column, &format!("{at}/column"))?;
@@ -260,23 +255,6 @@ impl ChannelBudget {
     }
 }
 
-/// Decimal scales for zero through nine fractional digits.
-#[must_use]
-pub const fn is_valid_decimal_scale(scale: u64) -> bool {
-    matches!(
-        scale,
-        1 | 10
-            | 100
-            | 1_000
-            | 10_000
-            | 100_000
-            | 1_000_000
-            | 10_000_000
-            | 100_000_000
-            | 1_000_000_000
-    )
-}
-
 /// Convert `[+-]?[0-9]+(\.[0-9]+)?` exactly. Trim surrounding whitespace at the
 /// call site if the stream permits it. Excess precision and overflow return `None`.
 #[must_use]
@@ -285,32 +263,29 @@ pub fn parse_scaled_i64(raw: &str, scale: NonZeroU64) -> Option<i64> {
         return None;
     }
     let precision = scale.ilog10() as usize;
-    let negative = raw.starts_with('-');
-    let unsigned = raw.strip_prefix(['-', '+']).unwrap_or(raw);
-    let (whole, fraction) = match unsigned.split_once('.') {
+    let (whole, fraction) = match raw.split_once('.') {
         Some((_, "")) => return None,
         Some(parts) => parts,
-        None => (unsigned, ""),
+        None => (raw, ""),
     };
-    if whole.is_empty() || fraction.len() > precision {
+    if fraction.len() > precision || !fraction.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    // Accumulate with the final sign so i64::MIN has a representable magnitude
-    // at every step. Pad the fraction without allocating a new string.
-    let zeros = std::iter::repeat_n(b'0', precision - fraction.len());
-    whole
-        .bytes()
-        .chain(fraction.bytes())
-        .chain(zeros)
-        .try_fold(0_i64, |value, byte| {
-            if !byte.is_ascii_digit() {
-                return None;
-            }
-            let digit = i64::from(byte - b'0');
-            value
-                .checked_mul(10)?
-                .checked_add(if negative { -digit } else { digit })
-        })
+    let base = formal::scale_integer(whole.parse().ok()?, scale.get())?;
+    if fraction.is_empty() {
+        return Some(base);
+    }
+    // The sign includes negative zero. A valid scale leaves at most nine digits.
+    let digits = fraction.parse::<i64>().ok()?;
+    let padding = scale
+        .ilog10()
+        .checked_sub(u32::try_from(fraction.len()).ok()?)?;
+    let tail = formal::scale_integer(digits, 10_u64.checked_pow(padding)?)?;
+    if raw.starts_with('-') {
+        base.checked_sub(tail)
+    } else {
+        base.checked_add(tail)
+    }
 }
 
 #[test]
@@ -327,39 +302,4 @@ fn packaged_campaign_uses_scaled_bounds() -> Result<(), Box<dyn std::error::Erro
     let channel = campaign.channels.first().ok_or("missing channel")?;
     assert_eq!(parse_scaled_i64("12.5", channel.scale), channel.max_value);
     Ok(())
-}
-
-// Only the scale set and the environment ordering, independent of input parsing.
-#[cfg(kani)]
-mod proofs {
-    use super::{MeasurementEnvironment, is_valid_decimal_scale};
-
-    #[kani::proof]
-    #[kani::unwind(11)]
-    fn decimal_scales_and_environment_floors() {
-        use MeasurementEnvironment::{EmbeddedTarget, HilBench, SilSimulation};
-        let scale: u64 = kani::any();
-        let mut power = 1_u64;
-        let mut allowed = false;
-        for _ in 0..10 {
-            allowed |= scale == power;
-            power *= 10;
-        }
-        kani::cover!(scale == 1_000_000_000);
-        kani::cover!(scale == 1_000_000_001);
-        assert_eq!(is_valid_decimal_scale(scale), allowed);
-
-        let observed: MeasurementEnvironment = kani::any();
-        let required: MeasurementEnvironment = kani::any();
-        kani::cover!(observed == SilSimulation && required == HilBench);
-        kani::cover!(observed == EmbeddedTarget && required == HilBench);
-        assert_eq!(
-            observed.satisfies(required),
-            match required {
-                SilSimulation => true,
-                HilBench => matches!(observed, HilBench | EmbeddedTarget),
-                EmbeddedTarget => observed == EmbeddedTarget,
-            }
-        );
-    }
 }

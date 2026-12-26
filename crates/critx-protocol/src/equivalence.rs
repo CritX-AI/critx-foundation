@@ -3,9 +3,9 @@
 //! Match the stimulus population and both traces to the selected originals before
 //! comparing observations. Evaluate timing separately from functional behavior.
 
-pub use crate::measurement::MeasurementEnvironment;
+pub use crate::MeasurementEnvironment;
 use crate::{
-    Code, P, Refusal,
+    Code, OutcomeClass, P, Refusal,
     codec::{check_size, record_shape_error},
     evidence::{
         self, Bindings, closed_object, conflict, identifier, malformed, nested, optional_token,
@@ -175,12 +175,15 @@ impl InstrumentationEquivalence {
             &self.id,
             &self.inventory,
         )?;
-        if self.authority.target_wcet_established
-            || self.authority.certified
-            || self.authority.authorized
-        {
-            return Err(conflict("/authority"));
-        }
+        let flags = &self.authority;
+        evidence::authority(
+            "/authority",
+            [
+                flags.target_wcet_established,
+                flags.certified,
+                flags.authorized,
+            ],
+        )?;
         if self.isolation.shared_mutable_control_state {
             return Err(conflict("/isolation/shared_mutable_control_state"));
         }
@@ -210,12 +213,28 @@ impl InstrumentationEquivalence {
         )
     }
 
+    /// Compare a pair of rows for a validated declaration. Equal build digests
+    /// refuse comparison. Match the complete stimulus population separately.
+    #[must_use]
+    pub fn compare_rows(
+        &self,
+        base: &EquivalenceTraceRow,
+        instrumented: &EquivalenceTraceRow,
+    ) -> Option<OutcomeClass> {
+        crate::formal::equivalence_outcome(
+            self.uninstrumented_artifact.sha256 == self.instrumented_artifact.sha256,
+            base.functionally_equivalent(instrumented),
+            base.elapsed_us,
+            instrumented.elapsed_us,
+            self.timing_budget.as_ref(),
+            self.environment,
+            self.required_environment,
+        )
+    }
+
     #[must_use]
     pub const fn environment_satisfied(&self) -> bool {
-        match self.required_environment {
-            Some(required) => self.environment.satisfies(required),
-            None => true,
-        }
+        self.environment.meets(self.required_environment)
     }
 }
 

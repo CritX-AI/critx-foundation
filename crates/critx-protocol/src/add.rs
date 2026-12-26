@@ -216,9 +216,11 @@ impl AddBundle {
         if !Version::parse(&self.policy_version).is_ok_and(|v| v >= Version::new(1, 3, 0)) {
             return Err(malformed("/policy_version"));
         }
-        if self.authority_boundary.domain_acceptance || self.authority_boundary.release_authorized {
-            return Err(conflict("/authority_boundary"));
-        }
+        let flags = &self.authority_boundary;
+        evidence::authority(
+            "/authority_boundary",
+            [flags.domain_acceptance, flags.release_authorized],
+        )?;
         let summary = &self.trace_summary;
         if summary.implemented_count > summary.requirements_total {
             return Err(conflict("/trace_summary/implemented_count"));

@@ -5,6 +5,8 @@ mod codec;
 mod edges;
 pub mod equivalence;
 mod evidence;
+pub mod formal;
+pub use formal::{MeasurementEnvironment, OutcomeClass};
 pub mod measurement;
 mod model;
 #[cfg(feature = "review")]
