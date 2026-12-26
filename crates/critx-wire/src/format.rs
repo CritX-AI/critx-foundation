@@ -213,3 +213,8 @@ pub const VERIFICATION_RECIPE_FORMAT: &str = "critx.verification-recipe/1";
 pub(crate) fn reserved_reader_id(id: &str) -> bool {
     RESERVED_IDS.contains(&id) || formats().any(|f| f.id == id)
 }
+
+#[test]
+fn explicit_recipe_identifier_is_stable() {
+    assert_eq!(VERIFICATION_RECIPE_FORMAT, "critx.verification-recipe/1");
+}
