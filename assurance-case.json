@@ -3,11 +3,11 @@
   "case": {
     "id": "critx-foundation",
     "title": "CritX Foundation assurance case",
-    "subject": "Original bindings, bounded decoders, lifecycle validation, ADD handoffs, verification recipes, target measurements and instrumentation equivalence in critx-wire and critx-protocol",
+    "subject": "Original bindings, bounded decoders, shared schemas, lifecycle validation and evidence decisions in critx-wire and critx-protocol",
     "root_goal": "G1",
     "revision": {
-      "number": 11,
-      "predecessor_sha256": "sha256:057d0e485ecbb77f2e693cca6ed5775aeb57236d04f5b60f3e6f3d83bdbae051"
+      "number": 12,
+      "predecessor_sha256": "sha256:26f8bb9aff0f830bc9d1a23ca9a6478964334464598f04b51dd3fa4ffaa086b6"
     },
     "modules": []
   },
@@ -16,7 +16,7 @@
       "id": "G1",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Foundation binds originals by key, length and SHA-256, bounds decoding, checks lifecycle and evidence declarations independently of authority decisions, and traces requirements to source and tests.",
+      "statement": "Foundation binds originals by key, length and SHA-256, bounds decoding, publishes shared schemas, checks lifecycle and evidence records independently of authority decisions, and traces requirements to source and tests.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -32,7 +32,7 @@
     {
       "id": "C3",
       "kind": "context",
-      "statement": "This case covers repository design and cited evidence. Wire proof results concern the recorded inputs, which predate the two new reserved reader IDs. They exclude Protocol, including its Kani harnesses. Target execution, qualification, Domain Acceptance and AoU-5 publication remain separate.",
+      "statement": "Wire proof results apply to the frozen inputs listed in the Wire manifest. The Protocol case binds the decision code, Kani harnesses and finite agreement tests as design evidence. Their scope excludes observation provenance, physical probe isolation, target qualification, Domain Acceptance and AoU-5 publication.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -174,7 +174,7 @@
       "id": "G9",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Readers separate bounded decoding from trust and authority decisions for JSON, native envelopes, signer pins, ADD handoffs, verification recipes, target measurements and instrumentation equivalence.",
+      "statement": "Foundation separates shared schema registration and bounded decoding from trust and authority decisions for JSON, native envelopes, signer pins, ADD handoffs, recipes, measurements and paired builds.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -191,13 +191,13 @@
     {
       "id": "Sn3",
       "kind": "solution",
-      "statement": "Protocol selects lifecycle formats explicitly. Shared codec helpers require string tokens, reject null for present options and charge escaped JSON bytes before canonical encoding.",
+      "statement": "Protocol selects the seven lifecycle formats explicitly, limits refusal paths for evidence readers and counts escaped JSON bytes before canonical encoding of size-checked records.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/codec.rs",
-        "sha256": "sha256:1c4c1dc4f54cb8cced5e261c42c2d3ed11450bdc2038792d234eefa65e9541f6",
+        "sha256": "sha256:1182d12035d2a354bfc9a70bd86d6cda6d8df07aaeeb6c98108018a568cebb82",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -281,7 +281,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/checks/records.rs",
-        "sha256": "sha256:683c5278d8d4c60352d6b085cb4cabc9816c19b0c5c0c04c199c5565241c2c28",
+        "sha256": "sha256:af1aef3c3807615e674538762bc08ba7d39a369cf9afd8deed495c50ffee2b1b",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -305,7 +305,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/add.rs",
-        "sha256": "sha256:dd9a1d5fa538223b872d5d64226eff519a873a47910f1509611ab15c7d81e939",
+        "sha256": "sha256:3dedca94b86a1d6cddefdd4188e1e05f7173449616c15026c253002d1f14d8fb",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -329,13 +329,13 @@
     {
       "id": "Sn19",
       "kind": "solution",
-      "statement": "Adversarial ADD bundle tests set each authority flag to true while all gates pass, verifying InvalidRelationship at /authority_boundary across decode, from_payload, validate, encode, and all_bindings alongside byte-limit, trace-count, and key-role collision refusals.",
+      "statement": "The tests exercise one gate with recipe, measurement and equivalence originals, conflicting role bindings, byte limits and trace counts. Passing gates still require false authority flags across decoding, validation, encoding and projection.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/tests/add_bundle.rs",
-        "sha256": "sha256:97b5326edd386da86ffaa8484f563a7e6d71368ad37ebcdfc235024d8c01f9ab",
+        "sha256": "sha256:7275855272b8ee13bc0ccf5eb5ba932e2cf8d0205771b0e88d1ab70c2b623793",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -393,13 +393,13 @@
     {
       "id": "Sn25",
       "kind": "solution",
-      "statement": "VerificationRecipe checks caller JSON limits, original bindings, literal arguments, custom tool pins, formal step strengths and false authority flags. admit_replay_step returns Pass only for intact inputs, a matching tool, successful completion, satisfied obligations and matching outputs.",
+      "statement": "VerificationRecipe and its authority boundary omit public deserialization. The reader checks caller limits, tool pins, formal obligations and consistent bindings before projecting inputs and recorded outputs. Replay admission requires five positive observations.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/verification.rs",
-        "sha256": "sha256:d7000cede1ec79863d1607edfb9f9cc762dd35ecdb1ac7ffa6807a9a3fc1feea",
+        "sha256": "sha256:37d914be942e2680969fff6da288e141d352e6eabcd44816ff0adcf8f8074c84",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -429,7 +429,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/tests/verification_recipe.rs",
-        "sha256": "sha256:077c72d72e38f507031352e3548da9401b0ccac6b262f25201a1d0e1659648d1",
+        "sha256": "sha256:acf04ab9cf618efed8a5469fbdda6b09ea172494d838c53b1ede2294a9ccdfe9",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -486,7 +486,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/measurement.rs",
-        "sha256": "sha256:eb6e0af990003607d56ac69db743e6d9a0ff8e183c7d10aaf25a5b1d00b6b5c9",
+        "sha256": "sha256:4001bdd7caa0bacecaa77859ccd277116dd3a4d77e4828b35bb9dac9251fc598",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -516,7 +516,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/tests/target_measurement.rs",
-        "sha256": "sha256:a94d82985afee1caf74080fc669fabc8bc9df007dc0ebd09e15a15f5b6c414ea",
+        "sha256": "sha256:1111804956977b82b4d09f1de603eac61c82ca545bfb689a73ea52eaeab03536",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -565,7 +565,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/equivalence.rs",
-        "sha256": "sha256:4cdcf2e3d2182190c0a6d31eae86bb05a95421e422b530d441fa790441e65bb1",
+        "sha256": "sha256:42fa26466b950ba7823996371971af5f8f028c71b9a1efbb96e47e43392ffdd6",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -595,7 +595,7 @@
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/tests/instrumentation_equivalence.rs",
-        "sha256": "sha256:117df2b99e69327bf268ba570cfee2e2f15b5bf7e3bc00e5959d14274f9b53a2",
+        "sha256": "sha256:0bed1eccff57a24a5e69a0b7d64e5664639a7d35507dfac4bf9c8d691960cb4c",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -629,13 +629,13 @@
     {
       "id": "Sn37",
       "kind": "solution",
-      "statement": "Both explicit readers use private object visitors, bounded unique-key parsing and common checks for identifiers, requirement IDs, inventory format and conflicting or self-referential bindings.",
+      "statement": "The four declaration readers share a private object visitor, bounded parsing, false-flag checks and one borrowed binding index. Conflicting lengths, digests and typed roles fail at the conflicting field. An inventory cannot list itself.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "crates/critx-protocol/src/evidence.rs",
-        "sha256": "sha256:6e4d3085f1e94c554e406c7ce2a1303d4ab7ba326d90556eb5cedf788815e46b",
+        "sha256": "sha256:2cea7b0d148e327f0d73583d2ab54db9d4d8e07a1383849c24aa4264296a912e",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -645,7 +645,7 @@
       "id": "G10",
       "kind": "goal",
       "claim_kind": "design_goal",
-      "statement": "Formal Kani harnesses, Rust-to-Lean agreement vectors, and cross-view protocol test suites verify the stated parser, reference, review, and lifecycle bounds.",
+      "statement": "The Wire proofs, Protocol decision checks and cross-view test suites cover the stated parser, evidence, reference, review and lifecycle bounds.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false
@@ -756,13 +756,13 @@
     {
       "id": "Sn15",
       "kind": "solution",
-      "statement": "The requirements define 31 criteria in FND-01 through FND-09. The measurement and instrumentation criteria distinguish declaration checks from the caller’s examination of recorded observations.",
+      "statement": "The requirements define 33 criteria in FND-01 through FND-09. They identify the shared schema contracts, distinguish declarations from observations and state when failure takes precedence over missing evidence.",
       "status": "supported",
       "undeveloped": false,
       "uninstantiated": false,
       "evidence": {
         "path": "docs/requirements.md",
-        "sha256": "sha256:8df7a7decb72f46467e61b1c25f6fb84b7811e03d126cf10bd19f90a4dcbe712",
+        "sha256": "sha256:727ded1f7f38e7c6f210fdc64a4a1e49c53ac990d3537891186e36c3ce1f532f",
         "kind": "design",
         "dimension": "evidence_linked",
         "class": "design_record"
@@ -782,6 +782,198 @@
         "dimension": "evidence_linked",
         "class": "design_record"
       }
+    },
+    {
+      "id": "G25",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "Protocol registers the five shared record schemas and four standalone evidence schemas with exact digests while preserving explicit reader selection.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn38",
+      "kind": "solution",
+      "statement": "The registry combines Wire and Protocol schemas. Reference-only names remain outside the registered set.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/lib.rs",
+        "sha256": "sha256:433fe904ad6b2c3a3265c689834b4727a50e037a1d62204ae9d74e84fe6b0f49",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn39",
+      "kind": "solution",
+      "statement": "Each shared ID selects its packaged schema bytes and identifies critx-protocol as the owner.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/contracts.rs",
+        "sha256": "sha256:09703f2f252da1a9d4768068eb50db64c16a5261593ed82d9be3138a78ae9db8",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn40",
+      "kind": "solution",
+      "statement": "The policy contract distinguishes checks on bound files, declared artifacts and metric expressions, including named parameters and range endpoints.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/policy.schema.json",
+        "sha256": "sha256:9471e8501aa9709d9cc759156a407bf824e9f2aa4073e78f0d8776ffd0e386a2",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn41",
+      "kind": "solution",
+      "statement": "The discovery contract records a producer, suites, their status and named cases with an explicit ignored flag.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/test-discovery.schema.json",
+        "sha256": "sha256:ef1f50cdfe4fd70f07fc687cf898dcb95f247e4a189c269f197f833ce269e536",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn42",
+      "kind": "solution",
+      "statement": "The case schema distinguishes revision and predecessor, goals, evidence, challenges, citations and confidence arguments. Declared authority flags must be false.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/assurance-case.schema.json",
+        "sha256": "sha256:3122337822c2b8172b90219b9352e34313b89b5a571f42a29c424a2fb351e3d5",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn43",
+      "kind": "solution",
+      "statement": "Each set member identifies its case and binds an original by key, length and SHA-256.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/assurance-set.schema.json",
+        "sha256": "sha256:fa778e024a7c337e932d0ff947aeec61b6c8a536e49fc2e78e2eaa10ff573655",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn44",
+      "kind": "solution",
+      "statement": "The examination contract records basis, selected checks, original bindings, readers and obligations, including optional review judgments and findings.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/schemas/examination.schema.json",
+        "sha256": "sha256:1026bed012c42696ea9a464b24249f88194766de1aeec8da12fb1c3a66f74b9c",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn45",
+      "kind": "solution",
+      "statement": "The inventory pins SHA-256 digests for all 27 registered schemas.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/golden/schemas.json",
+        "sha256": "sha256:38d54835dff9df87f3b7fe0bcf256f4f04bcff9487a48c6a0c2253cfc43efabe",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn46",
+      "kind": "solution",
+      "statement": "Sampled schema checks compare registered bytes to the inventory, exercise optional fields and nested closure, and distinguish lifecycle decoding from standalone records and frozen packet reservations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/schema_agreement.rs",
+        "sha256": "sha256:e2a7e70fb34a3cfd3f269007095568108ef1fd21c03004426ce77ef8636174f2",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "G26",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The Protocol decisions accept only clear authority flags, preserve order for representable decimal shifts and distinguish failed budgets or parity from missing timing or insufficient hardware. Identical binary digests preclude a comparison.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
+    },
+    {
+      "id": "Sn47",
+      "kind": "solution",
+      "statement": "The allocation-free predicates and adjacent Kani harnesses cover both flag widths, all environment levels, signed limits, every signed 64-bit decimal step, composition for signed 8-bit values and both 64-bit endpoints at ten scales, and optional unsigned 64-bit timing observations.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/src/formal.rs",
+        "sha256": "sha256:8eb31ad48f1efcb8fd0b281912c87477bf33db7c6992121a0a9551e458c1c94f",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "Sn48",
+      "kind": "solution",
+      "statement": "Finite tables compare gate and replay combinations, the environment order, inclusive bounds and scaled products with independent expectations. Paired rows cover equal and distinct digests, functional divergence, missing times, both deadline policies and widened overhead arithmetic.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false,
+      "evidence": {
+        "path": "crates/critx-protocol/tests/formal_agreement.rs",
+        "sha256": "sha256:fcb47916dee5547d40f35bc8478f855c6db44bbb617584b0b9d4df5a28c85158",
+        "kind": "design",
+        "dimension": "evidence_linked",
+        "class": "design_record"
+      }
+    },
+    {
+      "id": "G27",
+      "kind": "goal",
+      "claim_kind": "design_goal",
+      "statement": "The shared schemas close the fields of policy, test discovery, assurance case, assurance set and examination records while allowing their optional data.",
+      "status": "supported",
+      "undeveloped": false,
+      "uninstantiated": false
     }
   ],
   "links": [
@@ -1222,6 +1414,102 @@
       "kind": "challenges",
       "from": "Sn33",
       "to": "CG8"
+    },
+    {
+      "id": "L-74",
+      "kind": "supported_by",
+      "from": "G21",
+      "to": "Sn37"
+    },
+    {
+      "id": "L-75",
+      "kind": "supported_by",
+      "from": "G22",
+      "to": "Sn37"
+    },
+    {
+      "id": "L-76",
+      "kind": "supported_by",
+      "from": "G9",
+      "to": "G25"
+    },
+    {
+      "id": "L-77",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn38"
+    },
+    {
+      "id": "L-78",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn39"
+    },
+    {
+      "id": "L-79",
+      "kind": "supported_by",
+      "from": "G27",
+      "to": "Sn40"
+    },
+    {
+      "id": "L-80",
+      "kind": "supported_by",
+      "from": "G27",
+      "to": "Sn41"
+    },
+    {
+      "id": "L-81",
+      "kind": "supported_by",
+      "from": "G27",
+      "to": "Sn42"
+    },
+    {
+      "id": "L-82",
+      "kind": "supported_by",
+      "from": "G27",
+      "to": "Sn43"
+    },
+    {
+      "id": "L-83",
+      "kind": "supported_by",
+      "from": "G27",
+      "to": "Sn44"
+    },
+    {
+      "id": "L-84",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn45"
+    },
+    {
+      "id": "L-85",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "Sn46"
+    },
+    {
+      "id": "L-86",
+      "kind": "supported_by",
+      "from": "G10",
+      "to": "G26"
+    },
+    {
+      "id": "L-87",
+      "kind": "supported_by",
+      "from": "G26",
+      "to": "Sn47"
+    },
+    {
+      "id": "L-88",
+      "kind": "supported_by",
+      "from": "G26",
+      "to": "Sn48"
+    },
+    {
+      "id": "L-89",
+      "kind": "supported_by",
+      "from": "G25",
+      "to": "G27"
     }
   ],
   "authority_boundary": {
