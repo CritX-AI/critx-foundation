@@ -13,7 +13,8 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = Path("docs/requirements.md")
 GROUP_ID = r"FND-(?:0[1-9]|[1-9][0-9])"
-TAG_IDS = {"Implements": GROUP_ID, "Verifies": rf"{GROUP_ID}-[1-9][0-9]*"}
+# Existing criterion IDs are published without padding. New groups start at 01.
+TAG_IDS = {"Implements": GROUP_ID, "Verifies": rf"{GROUP_ID}-(?:0[1-9]|[1-9][0-9]*)"}
 STRENGTH_CELLS = {
     cell: strength
     for strength in ("V1", "V2", "V3", "V4", "V5")
@@ -59,6 +60,11 @@ def location(path: Path, line: int) -> str:
     return f"{ascii(name[:256])[1:-1]}{'…' if len(name) > 256 else ''}:{line}"
 
 
+def criterion_id(group, ordinal):
+    digits = str(ordinal).zfill(2) if group >= "FND-08" else str(ordinal)
+    return f"{group}-{digits}"
+
+
 def definitions(text):
     groups, criteria = {}, {}
     group = None
@@ -86,8 +92,9 @@ def definitions(text):
             if not group:
                 raise ValueError(f"{RECORD}:{number}: missing group for requirement")
             ordinal += 1
-            if ident != f"{group}-{ordinal}":
-                raise ValueError(f"{RECORD}:{number}: expected requirement {group}-{ordinal}")
+            expected = criterion_id(group, ordinal)
+            if ident != expected:
+                raise ValueError(f"{RECORD}:{number}: expected requirement {expected}")
             strength = STRENGTH_CELLS.get(raw_strength)
             if strength is None:
                 raise ValueError(f"{RECORD}:{number}: expected strength V1 through V5, "
@@ -225,6 +232,8 @@ def collect(package, path, text):
                     raise ValueError(f"{where}: invalid {kind} identifier; use a Foundation ID")
                 # Compare decimal suffixes numerically without parsing arbitrary integers.
                 prefix, _, suffix = ident.rpartition("-")
+                if kind == "Verifies" and ident != criterion_id(prefix, suffix.lstrip("0")):
+                    raise ValueError(f"{where}: invalid Verifies identifier; use a Foundation ID")
                 order = (prefix, len(suffix), suffix)
                 if previous is not None and order <= previous:
                     raise ValueError(f"{where}: {kind} identifiers must be in ascending order")

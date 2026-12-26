@@ -99,9 +99,11 @@ class TraceRefusals(unittest.TestCase):
         path = Path("crates/pkg/tests/suite.rs")
         body = "/// Verifies: {}.\n#[test]\nfn case() {{}}"
         for ids in ("FND-01", "FND-00-1", "FND-1-1", "FND-01-0", "FND-01-01",
-                    "FND-03-2, FND-01-3", "FND-01-1, FND-01-1"):
+                    "FND-08-1", "FND-09-00", "FND-03-2, FND-01-3", "FND-01-1, FND-01-1"):
             with self.subTest(ids=ids), self.assertRaises(ValueError):
                 list(collect("pkg", path, body.format(ids)))
+        links = collect("pkg", path, body.format("FND-08-09, FND-08-10, FND-09-01"))
+        self.assertEqual([ident for _, ident, _ in links], ["FND-08-09", "FND-08-10", "FND-09-01"])
         links = collect("pkg", path, body.format("FND-01-9, FND-01-10, FND-02-1"))
         self.assertEqual([ident for _, ident, _ in links], ["FND-01-9", "FND-01-10", "FND-02-1"])
 
