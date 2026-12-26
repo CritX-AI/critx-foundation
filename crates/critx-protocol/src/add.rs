@@ -236,7 +236,10 @@ impl AddBundle {
         bindings.record(
             &self.assurance_case,
             "/assurance_case",
-            &["critx.assurance-case/2", "critx.assurance-set/1"],
+            &[
+                crate::contracts::ASSURANCE_CASE_FORMAT,
+                crate::contracts::ASSURANCE_SET_FORMAT,
+            ],
         )?;
         bindings.record(&self.repo_graph, "/repo_graph", &["critx.repo-graph/1"])?;
         if let Some(forge) = &self.repo_graph_forge {

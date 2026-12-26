@@ -104,7 +104,7 @@ fn schema(id: &str, mut s: Value) -> Value {
             ("description", &["critx.release-description/1"][..]),
             ("decision", &[Decision::FORMAT]),
             ("candidate", &[critx_wire::INVENTORY_FORMAT]),
-            ("argument", &["critx.assurance-case/2"]),
+            ("argument", &[crate::contracts::ASSURANCE_CASE_FORMAT]),
             ("train", &["critx.release-train/1", "critx.release-train/2"]),
         ] {
             fields[field]["properties"] = json!({"format":{"enum":formats}});

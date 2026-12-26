@@ -70,7 +70,7 @@ fn explicit_reader_round_trips_all_four_pillars() -> Result {
     let recipe = recipe()?;
     assert_eq!(VerificationRecipe::FORMAT, VERIFICATION_RECIPE_FORMAT);
     assert_eq!(VERIFICATION_RECIPE_FORMAT, "critx.verification-recipe/1");
-    assert!(!critx_protocol::formats().any(|f| f.id == VERIFICATION_RECIPE_FORMAT));
+    assert!(critx_protocol::formats().any(|f| f.id == VERIFICATION_RECIPE_FORMAT));
     assert!(
         !critx_protocol::REFERENCE_FORMATS
             .iter()

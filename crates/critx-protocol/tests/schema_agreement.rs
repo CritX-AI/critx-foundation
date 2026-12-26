@@ -1,7 +1,15 @@
 //! Sampled shape agreement, not decoder equivalence. Schema validates a parsed value:
 //! integer spelling, duplicate decoded keys, inventory order and binding/custody checks
 //! remain decoder-only. Native schema covers the header, not a selected payload reader.
-use critx_protocol::{Format, checks::ProofReceipt};
+use critx_protocol::{
+    Format,
+    add::AddBundle,
+    checks::ProofReceipt,
+    contracts,
+    equivalence::{INSTRUMENTATION_EQUIVALENCE_FORMAT, InstrumentationEquivalence},
+    measurement::{TARGET_MEASUREMENT_FORMAT, TargetMeasurement},
+    verification::VerificationRecipe,
+};
 use critx_wire::{self as w, packet::*};
 use serde_json::{Value, json};
 macro_rules! fixture {
@@ -23,6 +31,12 @@ fn accepts(format: &Format, input: &[u8]) -> bool {
         ProofReceipt::FORMAT => ProofReceipt::decode(input, &l).is_ok(),
         "critx-native/2" => {
             ProofReceipt::decode_native(input, &l, w::ReleaseBinding::Independent, &[]).is_ok()
+        }
+        AddBundle::FORMAT => AddBundle::decode(input, &l).is_ok(),
+        VerificationRecipe::FORMAT => VerificationRecipe::decode(input, &l).is_ok(),
+        TARGET_MEASUREMENT_FORMAT => TargetMeasurement::decode_with_limits(input, &l).is_ok(),
+        INSTRUMENTATION_EQUIVALENCE_FORMAT => {
+            InstrumentationEquivalence::decode_with_limits(input, &l).is_ok()
         }
         lifecycle => critx_protocol::decode(lifecycle, input, &l).is_ok(),
     }
@@ -58,6 +72,22 @@ fn missing_native_header_field_has_no_byte_location() -> Result<(), Box<dyn std:
 }
 
 const SCHEMA_FIXTURES: &[(&str, &[u8], &str)] = &[
+    (AddBundle::FORMAT, fixture!("add-bundle"), "/gates/0/status"),
+    (
+        VerificationRecipe::FORMAT,
+        fixture!("verification-recipe"),
+        "/steps/0/tool",
+    ),
+    (
+        TARGET_MEASUREMENT_FORMAT,
+        fixture!("target-measurement"),
+        "/samples/source",
+    ),
+    (
+        INSTRUMENTATION_EQUIVALENCE_FORMAT,
+        fixture!("instrumentation-equivalence"),
+        "/isolation",
+    ),
     ("critx-native/2", fixture!("native-v2"), "/producer"),
     (
         "critx-proof-receipt/1",
@@ -136,12 +166,17 @@ const SCHEMA_FIXTURES: &[(&str, &[u8], &str)] = &[
 fn sampled_schema_boundaries_and_decoder_only_rules() -> Result<(), Box<dyn std::error::Error>> {
     let digests: std::collections::BTreeMap<String, w::Sha256Hex> =
         serde_json::from_slice(fixture!("schemas"))?;
-    let fixtures = SCHEMA_FIXTURES;
-    assert_eq!(digests.len(), fixtures.len());
-    assert_eq!(critx_protocol::formats().count(), fixtures.len());
-    for f in critx_protocol::formats() {
-        let (_, original, nested) = fixtures.iter().find(|(id, _, _)| *id == f.id).unwrap();
-        assert_eq!(digests[f.id], f.schema_sha256);
+    let registered: std::collections::BTreeMap<_, _> = critx_protocol::formats()
+        .map(|f| (f.id.to_owned(), f.schema_sha256.clone()))
+        .collect();
+    assert_eq!(registered, digests);
+    assert_eq!(critx_protocol::formats().count(), registered.len());
+    assert_eq!(
+        registered.len(),
+        SCHEMA_FIXTURES.len() + SHARED_SCHEMAS.len()
+    );
+    for &(id, original, nested) in SCHEMA_FIXTURES {
+        let f = critx_protocol::formats().find(|f| f.id == id).unwrap();
         let schema: Value = serde_json::from_slice(f.schema)?;
         let validator =
             jsonschema::validator_for(&schema).unwrap_or_else(|e| panic!("{}: {e}", f.id));
@@ -151,8 +186,10 @@ fn sampled_schema_boundaries_and_decoder_only_rules() -> Result<(), Box<dyn std:
             "{}",
             f.id
         );
-        let lifecycle = f.owner == "critx-protocol" && f.id != ProofReceipt::FORMAT;
-        check_boundary(f, &good, &validator, lifecycle)?;
+        let has_revision = good.get("revision").is_some()
+            && f.owner == "critx-protocol"
+            && f.id != ProofReceipt::FORMAT;
+        check_boundary(f, &good, &validator, has_revision)?;
         // Draft 2020-12 integer is a value test. Each selected reader checks spelling.
         let mut decimal = good.clone();
         match f.id {
@@ -162,7 +199,7 @@ fn sampled_schema_boundaries_and_decoder_only_rules() -> Result<(), Box<dyn std:
             critx_protocol::Profile::FORMAT => {
                 decimal["extends"] = json!({"key":"p","byte_len":1.0,"sha256":"a".repeat(64),"format":"critx.profile/1"});
             }
-            _ if lifecycle => decimal["revision"] = json!(1.0),
+            _ if has_revision => decimal["revision"] = json!(1.0),
             _ => decimal["extensions"] = json!({"example":1.0}),
         }
         assert!(
@@ -216,11 +253,11 @@ fn check_boundary(
     f: &Format,
     good: &Value,
     validator: &jsonschema::Validator,
-    lifecycle: bool,
+    has_revision: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Inclusive bound and first refusal for each format.
     let mut boundary = good.clone();
-    let ceiling = if lifecycle {
+    let ceiling = if has_revision || f.id == critx_protocol::Profile::FORMAT {
         1
     } else if f.id == w::INVENTORY_FORMAT {
         64
@@ -228,12 +265,10 @@ fn check_boundary(
         128
     };
     for (length, expected) in [(ceiling, true), (ceiling + 1, false)] {
-        if lifecycle {
-            if f.id == critx_protocol::Profile::FORMAT {
-                boundary["steps"]["run"] = if expected { json!(true) } else { json!(2) };
-            } else {
-                boundary["revision"] = if expected { json!(1) } else { json!(0) };
-            }
+        if f.id == critx_protocol::Profile::FORMAT {
+            boundary["steps"]["run"] = if expected { json!(true) } else { json!(2) };
+        } else if has_revision {
+            boundary["revision"] = if expected { json!(1) } else { json!(0) };
         } else if f.id == w::INVENTORY_FORMAT {
             // SHA-256 has an exact width, unlike an identifier's upper bound.
             boundary["entries"][0]["sha256"] = json!("a".repeat(length));
@@ -265,7 +300,7 @@ fn check_boundary(
     clippy::unwrap_used,
     reason = "J-TEST: assertions require valid fixtures"
 )]
-fn all_registered_identifiers_are_reserved_in_profiles() {
+fn wire_profile_reservations_and_protocol_registration_are_distinct() {
     let mut profile: Value = serde_json::from_slice(fixture!("profile")).unwrap();
     let implemented: std::collections::BTreeSet<_> = w::formats()
         .chain(critx_protocol::formats())
@@ -283,8 +318,6 @@ fn all_registered_identifiers_are_reserved_in_profiles() {
     for id in [
         "critx.release-description/1",
         "critx.release-train/2",
-        "critx.assurance-case/2",
-        "critx.assurance-set/1",
         "critx.assurance-set-refresh/1",
     ] {
         assert!(critx_protocol::REFERENCE_FORMATS.contains(&(id, "critx-workflow")));
@@ -306,6 +339,24 @@ fn all_registered_identifiers_are_reserved_in_profiles() {
         "critx.step/1",
         "critx.wake/1",
     ]) {
+        // These five IDs postdate Wire's frozen reservation table. A profile
+        // declaration never selects a standalone Protocol reader.
+        if matches!(
+            id,
+            AddBundle::FORMAT
+                | VerificationRecipe::FORMAT
+                | TARGET_MEASUREMENT_FORMAT
+                | INSTRUMENTATION_EQUIVALENCE_FORMAT
+                | contracts::TEST_DISCOVERY_FORMAT
+        ) {
+            assert_eq!(
+                critx_protocol::decode(id, b"{}", &w::Limits::default())
+                    .unwrap_err()
+                    .code,
+                w::Code::UnsupportedFormat
+            );
+            continue;
+        }
         profile["readers"] = json!([{"reader_id":id,"references":[]}]);
         let r = w::Refusal::from(
             read_profile(
@@ -436,4 +487,111 @@ fn lifecycle_schema_near_misses() {
             "{id} {pointer}"
         );
     }
+}
+
+const SHARED_SCHEMAS: &[(&str, &[u8])] = &[
+    (contracts::POLICY_FORMAT, contracts::POLICY_SCHEMA),
+    (
+        contracts::TEST_DISCOVERY_FORMAT,
+        contracts::TEST_DISCOVERY_SCHEMA,
+    ),
+    (
+        contracts::ASSURANCE_CASE_FORMAT,
+        contracts::ASSURANCE_CASE_SCHEMA,
+    ),
+    (
+        contracts::ASSURANCE_SET_FORMAT,
+        contracts::ASSURANCE_SET_SCHEMA,
+    ),
+    (contracts::EXAMINATION_FORMAT, contracts::EXAMINATION_SCHEMA),
+];
+
+/// Verifies: FND-05-4.
+#[test]
+fn shared_contracts_are_closed_and_preserve_optional_fields()
+-> Result<(), Box<dyn std::error::Error>> {
+    let binding = json!({"key":"case.json","byte_len":564,"sha256":"a".repeat(64)});
+    let samples = [
+        (
+            contracts::POLICY_FORMAT,
+            "/criteria/0",
+            json!({
+                "release":"CritX Foundation", "parameters":{"limit":5},
+                "metrics":{"n":{"source":"binding","path":"case.json","pointer":"/case/revision/number"}},
+                "criteria":[{"id":"bound","check":"binding_matches","path":"case.json"},
+                    {"id":"rev","check":"metric","expression":{"all":[{"metric":"n","op":"between",
+                        "min":{"literal":1},"max":{"parameter":"limit"},"include_max":false}]}}]
+            }),
+        ),
+        (
+            contracts::TEST_DISCOVERY_FORMAT,
+            "/suites/0/cases/0",
+            json!({
+                "producer":"nextest","suites":[{"suite":"protocol","status":"listed",
+                    "cases":[{"classname":"schema","name":"closed","ignored":false}]}]
+            }),
+        ),
+        (
+            contracts::ASSURANCE_CASE_FORMAT,
+            "/nodes/0",
+            json!({
+                "case":{"id":"demo","title":"Demo","subject":"Reader","root_goal":"G1",
+                    "revision":{"number":1,"predecessor_sha256":null}},
+                "nodes":[{"id":"G1","kind":"goal","statement":"Originals match.","status":"planned",
+                    "undeveloped":true,"uninstantiated":false,"claim_kind":"design_goal"}],"links":[]
+            }),
+        ),
+        (
+            contracts::ASSURANCE_SET_FORMAT,
+            "/cases/0",
+            json!({
+                "root":"demo","cases":[{"id":"demo","key":"case.json","byte_len":564,"sha256":"a".repeat(64)}]
+            }),
+        ),
+        (
+            contracts::EXAMINATION_FORMAT,
+            "/obligations/0",
+            json!({
+                "purpose":"report","basis":"standalone","profile":null,"policy":null,"inventory":null,
+                "checks":[],"expected":[{"id":"demo","binding":binding}],"subjects":[binding],
+                "options":{"limits":{"max_files":10}},"readers":[{"id":"critx-cert","version":"0.3.0","build":"critx-cert@0.3.0"}],
+                "checker":"critx-cert@0.3.0","obligations":[{"criterion":"native","check":null,"target":"case.json",
+                    "required":true,"outcome":"pass","reason":"typed structure","evidence":[binding]}]
+            }),
+        ),
+    ];
+    for (id, nested, mut sample) in samples {
+        let format = critx_protocol::formats()
+            .find(|f| f.id == id)
+            .ok_or("missing contract")?;
+        assert_eq!(format.owner, "critx-protocol");
+        assert!(SHARED_SCHEMAS.contains(&(id, format.schema)));
+        let schema: Value = serde_json::from_slice(format.schema)?;
+        assert_eq!(schema.get("$id").and_then(Value::as_str), Some(id));
+        let validator = jsonschema::validator_for(&schema)?;
+        assert!(!validator.is_valid(&sample));
+        sample
+            .as_object_mut()
+            .ok_or("expected sample")?
+            .insert("format".into(), json!(id));
+        assert!(validator.is_valid(&sample), "{id}");
+        assert!(matches!(
+            critx_protocol::decode(id, &serde_json::to_vec(&sample)?, &w::Limits::default()),
+            Err(w::Refusal {
+                code: w::Code::UnsupportedFormat,
+                ..
+            })
+        ));
+        for pointer in ["", nested] {
+            let mut bad = sample.clone();
+            bad.pointer_mut(pointer)
+                .and_then(Value::as_object_mut)
+                .ok_or("missing object")?
+                .insert("unexpected".into(), json!(true));
+            assert!(!validator.is_valid(&bad), "{id} {pointer}");
+        }
+        *sample.get_mut("format").ok_or("missing format")? = json!("wrong/1");
+        assert!(!validator.is_valid(&sample));
+    }
+    Ok(())
 }

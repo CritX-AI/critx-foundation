@@ -39,11 +39,7 @@ fn paired_builds_round_trip_and_bind_five_originals() -> Result {
     let mut pair = InstrumentationEquivalence::decode(GOLDEN)?;
     assert_eq!(pair.encode()?, GOLDEN);
     assert!(schema()?.is_valid(&serde_json::from_slice(GOLDEN)?));
-    assert!(
-        critx_protocol::REFERENCE_FORMATS
-            .contains(&(INSTRUMENTATION_EQUIVALENCE_FORMAT, "critx-protocol"))
-    );
-    assert!(!critx_protocol::formats().any(|f| f.id == INSTRUMENTATION_EQUIVALENCE_FORMAT));
+    assert!(critx_protocol::formats().any(|f| f.id == INSTRUMENTATION_EQUIVALENCE_FORMAT));
     let bindings = pair.all_bindings()?;
     assert_eq!(bindings.len(), 5);
     let bytes = inventory_bytes(

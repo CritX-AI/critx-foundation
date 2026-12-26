@@ -85,7 +85,7 @@ fn explicit_reader_round_trips_the_published_shape() -> Result {
     let validator = schema()?;
     let limits = Limits::default();
     assert_eq!(AddBundle::FORMAT, ADD_BUNDLE_FORMAT);
-    assert!(!critx_protocol::formats().any(|f| f.id == ADD_BUNDLE_FORMAT));
+    assert!(critx_protocol::formats().any(|f| f.id == ADD_BUNDLE_FORMAT));
     assert!(
         !critx_protocol::REFERENCE_FORMATS
             .iter()

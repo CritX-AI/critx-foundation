@@ -2,6 +2,7 @@
 pub mod add;
 pub mod checks;
 mod codec;
+pub mod contracts;
 mod edges;
 pub mod equivalence;
 mod evidence;
@@ -58,11 +59,13 @@ static LIFECYCLE: std::sync::LazyLock<[Format; 7]> = std::sync::LazyLock::new(||
     ]
 });
 
-/// Registered Wire, proof and lifecycle schemas. Select standalone readers explicitly.
+/// Wire and Protocol schemas, including contracts examined by Workflow and CERT.
+/// Registration supplies the schema and its digest. Select each reader explicitly.
 pub fn formats() -> impl Iterator<Item = &'static Format> {
     critx_wire::formats()
         .chain(std::iter::once(&*PROOF))
         .chain(LIFECYCLE.iter())
+        .chain(contracts::SHARED.iter())
 }
 
 pub(crate) const RELEASE_PROFILE_KEY: &str = ".critx/installed/profiles/release/1.0.0.json";
@@ -128,13 +131,9 @@ pub const CRITIC_ANSWER_SCHEMA: &[u8] = include_bytes!("../schemas/critic-answer
 pub const REFERENCE_FORMATS: &[(&str, &str)] = &[
     ("critx.review/1", "critx-protocol"),
     ("critx.review-requirements/1", "critx-protocol"),
-    ("critx.target-measurement/1", "critx-protocol"),
-    ("critx.instrumentation-equivalence/1", "critx-protocol"),
     ("regen.requirement-set/1", "regen-core"),
     ("regen.outputs/1", "regen-core"),
     ("regen.glossary/1", "regen-render"),
-    ("critx.examination/1", "critx-cert"),
-    ("critx-cert-policy/1", "critx-cert"),
     ("critx.runner/1", "critx-runners"),
     ("critx.native-test.lab-enrollment/1", "critx-runners"),
     ("critx.package-verification/1", "critx-runners"),
@@ -142,8 +141,6 @@ pub const REFERENCE_FORMATS: &[(&str, &str)] = &[
     ("critx.release-train/2", "critx-workflow"),
     ("critx.release-description/1", "critx-workflow"),
     ("critx.delegation-run/1", "critx-workflow"),
-    ("critx.assurance-case/2", "critx-workflow"),
-    ("critx.assurance-set/1", "critx-workflow"),
     ("critx.assurance-set-refresh/1", "critx-workflow"),
     ("critx-signed-release/1", "critx-workflow"),
     ("critx-signed-release/2", "critx-workflow"),

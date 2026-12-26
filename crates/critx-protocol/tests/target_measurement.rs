@@ -38,10 +38,7 @@ fn campaign_round_trips_and_projects_its_inventory() -> Result {
     let mut campaign = TargetMeasurement::decode(GOLDEN)?;
     assert_eq!(campaign.encode()?, GOLDEN);
     assert!(schema()?.is_valid(&serde_json::from_slice(GOLDEN)?));
-    assert!(
-        critx_protocol::REFERENCE_FORMATS.contains(&(TARGET_MEASUREMENT_FORMAT, "critx-protocol"))
-    );
-    assert!(!critx_protocol::formats().any(|f| f.id == TARGET_MEASUREMENT_FORMAT));
+    assert!(critx_protocol::formats().any(|f| f.id == TARGET_MEASUREMENT_FORMAT));
     let bindings = campaign.all_bindings()?;
     assert_eq!(bindings.len(), 3);
     let bytes = inventory_bytes(
