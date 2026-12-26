@@ -29,6 +29,18 @@ The [recipe reader](file-verification-rs.md) applies the caller's JSON limits wi
 
 Omit absent options. The [schema](file-verification-recipe-schema.md) counts characters, while the reader checks UTF-8 bytes, strict order, repeated bindings and portable output names.
 
+## Measurement and equivalence limits
+
+Both [target evidence readers](proof.md) apply the caller's JSON limits and a 1 MiB ceiling to each declaration. The canonical encoding must also fit in 1 MiB. Omit absent fields and keep all authority flags false.
+
+| Scope | Inclusive limit |
+| --- | --- |
+| Measurement campaign | 1–128 channels with distinct IDs |
+| Channel | 64 UTF-8 bytes per unit, 0–9 fractional digits, 256 distinct requirement IDs |
+| Equivalence declaration | 256 distinct requirement IDs |
+| Stimulus corpus or trace | 4 MiB per stream, 1–4,096 distinct stimulus IDs |
+| Trace row | 256 UTF-8 bytes per decision, 64 signed 64-bit outputs |
+
 ## Choose the next action
 
 Check `key` for the affected original and `inventory_key` for the inventory that cites it. An empty pointer means the root. A missing key means the reader has no key to report.

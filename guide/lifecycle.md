@@ -1,6 +1,51 @@
 # Trace a decision
 
-Which source did the verification tool check? Start at the [decision](file-decision.md) and follow `results` to the runs it cites. A completed run tells you that the tool finished. The result is in the output it names.
+A delivery decision depends on the plan's baseline, the selected run and the delivered snapshot. Resolve each reference in its own view. A later run at the same key cannot replace the output selected for review.
+
+## Keep the three views distinct
+
+The baseline fixes the plan and its inputs. An attempt records what one run consumed and produced. The delivery view holds the snapshot, review and decision. When a run overwrites an input, supply the original in the separate `AttemptInputs` view.
+
+```regen-diagram
+{
+  "format": "regen.diagram/1",
+  "id": "lifecycle-views",
+  "title": "Evidence and release authority",
+  "description": "The technical decision and the owner's answer have different sources.",
+  "root": "views",
+  "views": [{
+    "id": "views",
+    "title": "Baseline, attempt and delivery",
+    "description": "A release answer needs an owner and a specific candidate. An ADD handoff carries evidence for examination.",
+    "layout": {"kind": "architecture", "direction": "down"},
+    "size": "fit",
+    "nodes": [
+      {"id": "plan", "label": "Plan (baseline)", "description": "Bind the plan revision, original inputs, profile and applicable rules."},
+      {"id": "run", "label": "Run (attempt)", "description": "Record the selected attempt's inputs and original outputs. Completion alone supplies no outcome."},
+      {"id": "review", "label": "Review (delivery)", "description": "Check the selected output and review judgments against the delivered bytes."},
+      {"id": "bundle", "label": "AddBundle", "description": "Bind the case, graph, policy lock, reviews and gate evidence. Both authority flags stay false."},
+      {"id": "decision", "label": "Decision (delivery)", "focal": true, "description": "Match the selected results and review to the snapshot and candidate."},
+      {"id": "examine", "label": "Offline examination", "description": "Check the originals and required gates independently of the producer."},
+      {"id": "owner", "label": "Release owner", "description": "The owner answers for the named candidate, revision and steps."},
+      {"id": "answer", "label": "ReleaseAuthorizationV2", "description": "Record the answer and its scope. A denied step remains denied even when the technical checks pass."}
+    ],
+    "edges": [
+      {"id": "basis", "from": "plan", "to": "run", "description": "The run cites the selected plan."},
+      {"id": "subject", "from": "run", "to": "review", "description": "Review the delivered output."},
+      {"id": "result", "from": "run", "to": "decision", "description": "Compare the selected run's outputs to delivery."},
+      {"id": "judgment", "from": "review", "to": "decision", "description": "Account for review findings."},
+      {"id": "handoff", "from": "review", "to": "bundle", "description": "Carry original review bindings with the supporting records."},
+      {"id": "offline", "from": "bundle", "to": "examine", "description": "Match the evidence inventory."},
+      {"id": "scope", "from": "decision", "to": "answer", "description": "Identify the decision and candidate covered by the answer."},
+      {"id": "authority", "from": "owner", "to": "answer", "description": "Only the owner supplies the answer."}
+    ]
+  }]
+}
+```
+
+## Inspect the selected run
+
+Start at the [decision](file-decision.md) and follow `results` to the runs it cites. Read the bound output to determine the outcome of each completed run.
 
 ```regen-include
 decision
@@ -18,7 +63,7 @@ The [critic verdict](file-critic-verdict.md) cites the [critic run](file-critic-
 2. In the [verification inputs](file-inputs.md), identify which revision the tool received. Compare it with the subject of the [report](file-report.md) and [delivery review](file-review.md).
 3. Follow the decision's [snapshot](file-snapshot.md). Check that its report binding agrees with the run's output.
 
-The tests construct both source bodies in memory. The [evidence gaps](gaps.md) show which comparisons you cannot make from these files alone. `validate` needs separate baseline, attempt and delivery views. Supply `AttemptInputs` as well when a run replaces its own input.
+The tests construct both source bodies in memory. The [evidence gaps](gaps.md) show which comparisons you cannot make from these files alone.
 
 ## Trace an Assurance-Driven Design handoff
 

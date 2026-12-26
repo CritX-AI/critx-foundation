@@ -1,12 +1,10 @@
 # Assurance-driven design
 
-Software and systems projects rarely fail because teams ran zero tests; they fail because design complexity outruns what the checks actually establish. Requirements and deployment constraints drop silently across incompatible toolchains, authors and coding agents grade their own changes, and passing host suites mask unmeasured hardware timing, resource limits, or physical operating bounds.
-
-Assurance-driven design shapes the engineering process around one discipline: state a falsifiable claim, its operating boundaries, and a discriminating counter-observation before changing the system, scale design complexity only along what can be verified, and keep automated evidence strictly separate from human decisions.
+A passing host test can establish a software property while leaving the target deadline open. State each claim with its operating conditions and identify an observation that would overturn it before choosing the checks.
 
 ## Shape the engineering lifecycle around falsifiable claims
 
-Rather than treating assurance as an end-of-release audit dossier, assurance-driven design runs as a closed engineering loop across every consequential change. Each stage produces concrete inputs for the next and feeds unresolved field or target boundaries back into scope definition.
+For each change, trace the affected claims to requirements, implementation and evidence. Keep unresolved target assumptions visible when deciding what the delivery supports.
 
 ```regen-diagram
 {
@@ -43,9 +41,7 @@ Rather than treating assurance as an end-of-release audit dossier, assurance-dri
 
 ## 01 Separate software verification from system and hardware bounds
 
-In real systems — from embedded controllers and medical equipment to distributed infrastructure — a passing host test suite covers software behavior under simulated inputs, never the full physical or operational environment. Assurance-driven design decomposes system goals explicitly so verified software claims close cleanly while hardware timing, calibration, or operational obligations remain visible until measured on the target.
-
-Open the branches in the argument diagram below to inspect how software verification routes and target-environment obligations stay distinct under one system claim, and how explicit challenges prevent skipped test suites or unmeasured hardware bounds from disappearing into aggregate pass counts.
+Separate the control logic from the physical conditions it assumes. A simulation can exercise the logic under a prescribed input sequence. Checking bus latency, sensor drift or execution time requires observations from an environment that can expose the relevant failure.
 
 ```regen-diagram
 {
@@ -149,12 +145,14 @@ Engineering drift accumulates at handoff seams: a requirement table moves into a
 
 ## 03 Enforce non-self-authorizing handoffs across teams and suppliers
 
-Whether a change stays inside one repository, attaches to an existing codebase through a zero-footprint external overlay, or crosses an organizational boundary as a supplier delivery, Foundation encodes the handoff in three verifiable contracts:
+Bind each record to the originals that an independent examiner needs. The examiner chooses the policy and readers and keeps deployment decisions separate from technical findings.
 
 | Contract | Role in the engineering process | Boundary enforced |
 | --- | --- | --- |
 | [`critx.inventory/1`](wire.md) and [`critx-wire.packet/1`](wire.md) | Bind every delivered source file, specification, report, and selectively redacted supplier artifact by logical key, byte length, and SHA-256. | Any silent byte rewrite, whitespace reformat, or equal-length substitution fails digest verification before content credit is granted. |
 | [`critx.verification-recipe/1`](proof.md) | Declare the pinned inputs, driver, pillar (`test`, `static_analysis`, `model_check`, `prover`), strength (`V1`–`V5`), and expected outputs for C, C++, and Rust checks. | Allows [CritX CERT](https://critx.ai/cert/) to examine recorded outputs offline with zero build tools or repeat steps independently in a clean workspace without letting the recipe pick executables. |
+| [`critx.target-measurement/1`](proof.md) | Tie an image or model, stimulus and raw sample stream to a clock domain and channel budgets. | Rejects ambiguous column roles and invalid scales. The examiner checks whether the observed environment meets the required minimum. |
+| [`critx.instrumentation-equivalence/1`](proof.md) | Compare two builds against one stimulus corpus and check probe overhead separately. | Requires distinct builds and trace keys. Rejects declared probe interference and claims of established target worst-case execution time. |
 | [`critx.add-bundle/1`](file-add-bundle.md) | Reconcile requirement trace coverage, repository-graph freshness, resolved challenges, transformation receipts, and review status across six assurance gates. | Rejects passing gates when stale notes or open challenges remain, and refuses any payload that self-asserts `domain_acceptance` or `release_authorized`. |
 
-Passing offline examination establishes one clear, auditable baseline: the delivered bytes satisfy the checked verification obligations under the stated assumptions, and any unmeasured target or operational goals stand in plain view. Accountable human engineers then weigh those verified facts and residual bounds to make [acceptance and release decisions](lifecycle.md).
+An offline examination covers the checked originals and obligations. Accountable engineers weigh those results and any open operating bounds when making [acceptance and release decisions](lifecycle.md).
