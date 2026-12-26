@@ -2,7 +2,7 @@
 
 Use `critx-protocol` when you need to check a proof receipt against a pinned contract or confirm that lifecycle records (plans, runs, verdicts, and release decisions) match the exact artifact bytes you received. For a runnable example that decodes an enveloped proof receipt and verifies its kind, schema, and record ID against a pinned contract, see [Read a pinned proof receipt](https://github.com/CritX-AI/critx-foundation/blob/main/README.md#read-a-pinned-proof-receipt) in the root README.
 
-Built over `critx-wire`, `critx-protocol` provides shared lifecycle record codecs, binding validation, and packaged schemas. `formats()` binds each registered record ID to its exact packaged schema bytes. Select the ADD, verification recipe and review readers explicitly. Identifiers referenced in module and test doc comments are defined in the Foundation repository's `docs/requirements.md`.
+Built over `critx-wire`, `critx-protocol` provides shared lifecycle record codecs, binding validation, and packaged schemas. `formats()` binds each registered record ID to its exact packaged schema bytes. Select the ADD, recipe, measurement, equivalence and review readers explicitly. Identifiers referenced in module and test doc comments are defined in the Foundation repository's `docs/requirements.md`.
 
 `REFERENCE_FORMATS` lists `critx.assurance-case/2`, `critx.assurance-set/1`, and `critx.assurance-set-refresh/1` as references owned by `critx-workflow`. Wire reserves these names so packet profiles cannot redefine them. Foundation does not decode these records.
 
@@ -46,6 +46,22 @@ A deferred gate needs a note beginning with `J-DEFERRED: `. Stale forged notes p
 Use `verification::VerificationRecipe::decode(bytes, &limits)` to read [`critx.verification-recipe/1`](schemas/verification-recipe.schema.json) with the default features. The [fixture](tests/golden/verification-recipe.json) covers C, C++ and Rust. The reader applies the caller's JSON limits within 1 MiB, rejects duplicate decoded keys and checks relationships between steps. Call `validate` after constructing a recipe in Rust. `encode` validates before producing canonical JSON. Plain Serde deserialization checks object shape only.
 
 A recipe describes up to 256 ordered steps. Each tool takes up to 128 literal arguments and 64 strictly sorted environment names. Each step allows 1,024 input and recorded output bindings combined. Compare the inventory and tool pins against independent expectations. Supply the five observations from one replay to `verification::admit_replay_step`. The library performs no execution, and the recipe's `executed`, `certified` and `authorized` fields must all be false.
+
+## Check a target measurement
+
+Use `measurement::TargetMeasurement::decode(bytes)` for [`critx.target-measurement/1`](schemas/target-measurement.schema.json) (FND-08, criteria `FND-08-01` through `FND-08-03`). The [campaign](tests/golden/target-measurement.json) binds the measured image or simulation model, stimulus and raw sample stream. Match the inventory reference and each entry from `all_bindings()` to the original bytes before examining the samples.
+
+Call `environment_satisfied()` to check the declared minimum. Software-in-the-loop simulation, a hardware-in-the-loop bench and an embedded target satisfy progressively stronger requirements. A campaign below its declared minimum decodes with a negative result from this method. An omitted minimum leaves the examiner's policy in effect.
+
+Check the sequence and timestamp columns, count samples per channel and compare each value with the declared bounds. `measurement::parse_scaled_i64` accepts signed ASCII integers and fixed-point decimals at scales from 1 through 1,000,000,000 in powers of ten. It returns `None` on overflow or excess fractional digits. At scale 100, `12.5` becomes 1,250 and `12.500` is refused.
+
+## Compare instrumented and uninstrumented traces
+
+Use `equivalence::InstrumentationEquivalence::decode(bytes)` for [`critx.instrumentation-equivalence/1`](schemas/instrumentation-equivalence.schema.json) (FND-09, criteria `FND-09-01` through `FND-09-03`). The [paired declaration](tests/golden/instrumentation-equivalence.json) binds distinct builds, a common stimulus corpus and separate traces. It refuses equal build keys or digests, repeated trace keys and declarations of shared mutable control state or control-loop allocation.
+
+Use `equivalence::decode_stimulus_jsonl` for the corpus and `equivalence::decode_trace_jsonl` for each trace. Each stream admits up to 4 MiB and 1–4,096 distinct stimulus IDs. The corpus may contain scenario fields and blank lines. Traces require one closed object per line. Match both ID populations to the corpus before pairing observations. `EquivalenceTraceRow::functionally_equivalent` checks the stimulus, decision, outputs, final state, fault latch and exit code. Assess elapsed time and probe count separately.
+
+Both readers use the default features. Use `decode_with_limits(bytes, &limits)` to narrow the Wire budgets within the 1 MiB declaration ceiling. `validate()`, `encode()` and `all_bindings()` check constructed records too. The two formats appear in `REFERENCE_FORMATS` and remain outside the lifecycle decoder and `formats()`. All authority flags must be false.
 
 ## Check a saved review
 

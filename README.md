@@ -1,6 +1,6 @@
 # CritX Foundation
 
-Engineering teams building dependable software face a recurring structural gap: requirements and deployment models fracture across incompatible formats, coding agents generate and rewrite files faster than humans can inspect them, and green CI summaries routinely hide skipped tests or unverified operating bounds. CritX Foundation provides two zero-I/O Rust libraries — `critx-wire` and `critx-protocol` — so capabilities across the CritX suite scale only as fast as teams can verify them against unmodified original bytes, while keeping judgment and release authority strictly human.
+To check a delivery offline, you need to know which bytes a tool examined, which operating conditions it covered and which results remain open. CritX Foundation provides two Rust libraries for that work. `critx-wire` binds original files and bounds decoding. `critx-protocol` checks lifecycle records, verification recipes, target measurements and paired execution traces. Both libraries operate on bytes supplied by the caller.
 
 ## Design philosophy: core values and assurance-driven design
 
@@ -32,6 +32,8 @@ See [Engineering culture](https://critx.ai/guidelines/culture/) in the CritX dev
 | Multi-view lifecycle and ADD gates | [`critx-protocol`](crates/critx-protocol/README.md) | [Trace a decision](guide/lifecycle.md) | `decode`, `validate`, and [`add::AddBundle`](crates/critx-protocol/README.md#check-an-assurance-driven-design-handoff) reconcile baseline, attempt, and delivery views while rejecting true `authority_boundary` flags. |
 | Quoted review invalidation | [`critx-protocol`](crates/critx-protocol/README.md) (`review`) | [Check a saved review](guide/review.md) | `review::decode` and `review::check` tie human judgments and waivers to exact revisions and quoted regions so unquoted edits automatically mark units stale. |
 | Independent replay | [`critx-protocol`](crates/critx-protocol/README.md#check-a-verification-recipe) | [Check a verification recipe](guide/proof.md) | `verification::VerificationRecipe` binds a step to inputs, a tool description and expected outputs. `admit_replay_step` evaluates observations supplied by the examiner. |
+| Target measurements (FND-08) | [`critx-protocol`](crates/critx-protocol/README.md#check-a-target-measurement) | [Check a measurement campaign](guide/proof.md#check-a-measurement-campaign) | [`critx.target-measurement/1`](crates/critx-protocol/schemas/target-measurement.schema.json) binds a model or image, stimulus and sample stream to an environment, clock and channel budgets. |
+| Instrumentation equivalence (FND-09) | [`critx-protocol`](crates/critx-protocol/README.md#compare-instrumented-and-uninstrumented-traces) | [Compare two builds](guide/proof.md#compare-two-builds-with-the-same-stimuli) | [`critx.instrumentation-equivalence/1`](crates/critx-protocol/schemas/instrumentation-equivalence.schema.json) binds two builds to the same stimulus corpus. Trace comparison separates functional changes from timing and probe activity. |
 | Pinned formal proof envelopes | [`critx-protocol`](crates/critx-protocol/README.md) | [Read a proof receipt](guide/proof.md) | `ProofReceipt::decode_native` checks `critx-native/2` headers, pinned schemas, release bindings, and solver metadata without re-executing Kani or Lean. |
 
 ```toml
@@ -159,7 +161,7 @@ test equal_length_originals_bind_only_to_their_own_digest ... ok
 
 | Strength | Verified in this workspace | Reference |
 | --- | --- | --- |
-| ![](docs/ranks/v2.svg) `V2` | Protocol scenarios check selected views, review coverage, plan approval, delivery, ADD handoffs, and release authorization. The standalone consumer checks golden encodings. | [Protocol tests](crates/critx-protocol/tests/), [consumer](fixtures/consumer/) |
+| ![](docs/ranks/v2.svg) `V2` | Protocol scenarios check selected views, reviews, delivery, ADD handoffs, release authorization, measurements and paired traces. The standalone consumer checks golden encodings. | [Protocol tests](crates/critx-protocol/tests/), [consumer](fixtures/consumer/) |
 | ![](docs/ranks/v3.svg) `V3` | Boundary tests exercise parser and inventory limits. Five libFuzzer targets cover `json`, `inventory`, `packet`, `codec`, and `lifecycle`. Native suites include consumer runs with and without `arbitrary_precision`. | [Wire tests](crates/critx-wire/tests/), [fuzz/run.sh](fuzz/run.sh), [ci.yml](.github/workflows/ci.yml) |
 | ![](docs/ranks/v4.svg) `V4` | Kani 0.68.0 proved all 158 selections across 96 harnesses. The 62 kernel harnesses passed both standalone and in the full Wire module graph. | [Wire proof guide](crates/critx-wire/proofs/README.md), [kani.tsv](crates/critx-wire/proofs/results/kani.tsv) |
 | ![](docs/ranks/v5.svg) `V5` | Lean 4.33.0 checked 153 theorems and 82 examples without `sorryAx`. Rust and Lean agreed on all 1,982,450 cases across 30 enumerated domains, including refusals. | [lean.tsv](crates/critx-wire/proofs/results/lean.tsv), [agreement.tsv](crates/critx-wire/proofs/results/agreement.tsv) |
@@ -172,7 +174,7 @@ Workspace, documentation, and consumer tests ran on Linux x86_64 (kernel 7.3, gl
 
 Kani checks primitives and kernel functions on constructed inputs, excluding full Serde parsing, packet adapters, and SHA-256 computation. Lean proves model properties that transfer to Rust only where the enumerated agreement suite exhausts the stated domain; it does not supply a general Rust refinement proof.
 
-Revision 10 of the [assurance case](assurance-case.json) ([guide chapter](guide/assurance.md)) binds 28 design, test and proof records. Under `G9`, `G21` covers ADD handoffs and `G22` covers the verification recipe and replay decision. The Wire proof records describe the [inputs used for those runs](crates/critx-wire/proofs/results/inputs.sha256) and exclude the Protocol kernel. Target-platform release execution, Domain Acceptance and `AoU-5` publication remain outside the repository design case.
+Revision 11 of the [assurance case](assurance-case.json) links 37 solutions to the design, tests and proof records. The [guide](guide/assurance.md) explains how the measurement and instrumentation readers reject claims of authority. The [Wire proof inputs](crates/critx-wire/proofs/results/inputs.sha256) predate the two new reserved format IDs in `format.rs`. Those proof results apply to the recorded sources. The [criteria](docs/requirements.md) for target measurements (`FND-08-01` through `FND-08-03`) and instrumentation equivalence (`FND-09-01` through `FND-09-03`) carry V2 evidence. The design case excludes target-platform release execution, Domain Acceptance and publication under `AoU-5`.
 
 ## Build the offline interactive guide
 
@@ -180,21 +182,15 @@ The [offline guide](guide/home.md) presents Foundation's design philosophy, core
 
 Prerequisites: the pinned Rust toolchain, a populated Cargo cache, and ReGen 2.2+ (default features, or at least `documentation` and `scss`). Replace `REGEN_BIN` with the ReGen executable and `NEW_STAGE` with a directory that does not yet exist under an existing parent.
 
-1. Stage the guide sources and generated pages from the repository root:
+Run the guide builder from the repository root with a fresh stage directory.
 
-   ```text
-   cargo run --manifest-path guide/Cargo.toml --locked --offline -- NEW_STAGE REGEN_BIN
-   ```
+```text
+cargo run --manifest-path guide/Cargo.toml --locked --offline -- --regen REGEN_BIN --output NEW_STAGE
+```
 
-   Expected result: `foundation-guide` exits `0` after copying [guide/regen.project.json](guide/regen.project.json) and the local [shell](guide/shell/NOTICE.txt) into `NEW_STAGE` and generating pages, inventory data, and the GSN projection there. If it exits `1`, inspect stderr and discard any incomplete stage before retrying in a fresh directory; an existing directory is left untouched.
+The builder stages the [ReGen project](guide/regen.project.json), original files, pages, [shell](guide/shell/NOTICE.txt) and GSN projection. ReGen writes the site to `NEW_STAGE/public/index.html` and the text inventory to `NEW_STAGE/public/agents/all.txt`. Only `public/` is the site.
 
-2. Render the static site and text inventory against the stage directory (never the checkout):
-
-   ```text
-   REGEN_BIN run --root NEW_STAGE
-   ```
-
-   Expected result: ReGen exits `0` and writes `NEW_STAGE/public/index.html` and `NEW_STAGE/public/agents/all.txt`. Only `public/` is the site; repeat both commands with a fresh stage to pick up changed originals.
+To inspect the staged inputs before rendering, use the positional form `foundation-guide NEW_STAGE REGEN_BIN`, then run `REGEN_BIN run --root NEW_STAGE`. Both forms leave existing directories untouched. If staging fails, check the operation reported on stderr and choose a fresh stage after correcting the input.
 
 <details>
 <summary>Guide producer limits, exit codes, and comparison states</summary>
