@@ -1,7 +1,10 @@
 //! Bounded closed decoding; the caller selects the reader.
 use crate::{Code, P, Record, Refusal};
 use critx_wire::{Limits, canonical_json_bytes, parse_bounded_json_with_budget};
-use serde::de::DeserializeOwned;
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{DeserializeOwned, IntoDeserializer},
+};
 use serde_json::Value;
 use serde_path_to_error::Segment;
 
@@ -96,6 +99,42 @@ macro_rules! object_codec {
     };
 }
 pub(crate) use object_codec;
+
+// Absent options have no JSON member. Reject explicit nulls and externally tagged
+// unit-variant objects, which Serde would otherwise accept in place of strings.
+pub(crate) fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+pub(crate) fn token<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
+    T::deserialize(String::deserialize(d)?.into_deserializer())
+}
+
+// For caller-constructed records, charge the compact JSON size (including escapes)
+// before indexing bindings or building Wire's canonical tree. Sorting keys has no
+// effect on the byte count. This sink stores no bytes and performs no external I/O.
+struct Remaining(usize);
+
+impl std::io::Write for Remaining {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.0 = self
+            .0
+            .checked_sub(data.len())
+            .ok_or(std::io::ErrorKind::FileTooLarge)?;
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+pub(crate) fn check_size(value: &impl Serialize, max: usize, at: &str) -> P<()> {
+    serde_json::to_writer(Remaining(max), value)
+        .map_err(|_full| Refusal::new(Code::Limit, None, at))
+}
 
 pub(crate) fn typed<T: DeserializeOwned>(value: Value) -> P<T> {
     serde_path_to_error::deserialize(value).map_err(|e| {

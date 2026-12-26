@@ -5,16 +5,13 @@
 
 use crate::{
     Code, P, Refusal,
-    codec::{record_shape_error, unsupported},
+    codec::{check_size, present, record_shape_error, token, unsupported},
 };
 use critx_wire::{
     Bytes, INVENTORY_FORMAT, JsonLimits, Key, Limits, RecordRef, Sha256Hex, validate_bounded_text,
     validate_identifier, validate_reference,
 };
-use serde::{
-    Deserialize, Deserializer, Serialize,
-    de::{self, IntoDeserializer},
-};
+use serde::{Deserialize, Deserializer, Serialize, de};
 use std::{
     collections::{BTreeMap, BTreeSet},
     num::NonZeroU64,
@@ -90,16 +87,6 @@ pub enum VerifierDriver {
     Lean,
     Z3,
     CustomPinned,
-}
-
-// Absent options have no JSON member. Reject explicit nulls and externally tagged
-// unit-variant objects, which Serde would otherwise accept in place of strings.
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    T::deserialize(d).map(Some)
-}
-
-fn token<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
-    T::deserialize(String::deserialize(d)?.into_deserializer())
 }
 
 // Keep the derived field decoder private: even Type::deserialize must go through
@@ -295,25 +282,6 @@ fn text(value: &str, at: &str) -> P<()> {
     Ok(())
 }
 
-// For caller-constructed recipes, charge the compact JSON size (including escapes)
-// before indexing bindings or building Wire's canonical tree. Sorting keys has no
-// effect on the byte count. This sink stores no bytes and performs no external I/O.
-struct Remaining(usize);
-
-impl std::io::Write for Remaining {
-    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-        self.0 = self
-            .0
-            .checked_sub(data.len())
-            .ok_or(std::io::ErrorKind::FileTooLarge)?;
-        Ok(data.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 impl VerificationRecipe {
     pub const FORMAT: &'static str = VERIFICATION_RECIPE_FORMAT;
 
@@ -370,8 +338,7 @@ impl VerificationRecipe {
         if self.steps.len() > MAX_STEPS {
             return Err(Refusal::limit("verification/max_steps", None, "/steps"));
         }
-        serde_json::to_writer(Remaining(MAX_VERIFICATION_RECIPE_BYTES), self)
-            .map_err(|_full| Refusal::new(Code::Limit, None, BYTE_LIMIT))?;
+        check_size(self, MAX_VERIFICATION_RECIPE_BYTES, BYTE_LIMIT)?;
 
         let mut ids = BTreeSet::new();
         let mut bindings = Bindings {
