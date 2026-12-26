@@ -2,7 +2,7 @@
 
 Use `critx-protocol` when you need to check a proof receipt against a pinned contract or confirm that lifecycle records (plans, runs, verdicts, and release decisions) match the exact artifact bytes you received. For a runnable example that decodes an enveloped proof receipt and verifies its kind, schema, and record ID against a pinned contract, see [Read a pinned proof receipt](https://github.com/CritX-AI/critx-foundation/blob/main/README.md#read-a-pinned-proof-receipt) in the root README.
 
-Built over `critx-wire`, `critx-protocol` provides shared lifecycle record codecs, binding validation, and packaged schemas. `formats()` binds each registered record ID to its exact packaged schema bytes. Select the ADD and review readers explicitly. Identifiers referenced in module and test doc comments are defined in the Foundation repository's `docs/requirements.md`.
+Built over `critx-wire`, `critx-protocol` provides shared lifecycle record codecs, binding validation, and packaged schemas. `formats()` binds each registered record ID to its exact packaged schema bytes. Select the ADD, verification recipe and review readers explicitly. Identifiers referenced in module and test doc comments are defined in the Foundation repository's `docs/requirements.md`.
 
 `REFERENCE_FORMATS` lists `critx.assurance-case/2`, `critx.assurance-set/1`, and `critx.assurance-set-refresh/1` as references owned by `critx-workflow`. Wire reserves these names so packet profiles cannot redefine them. Foundation does not decode these records.
 
@@ -40,6 +40,12 @@ Workflow can bind ReGen transformation records, reviews, a graph forge record an
 `decode` applies the caller's JSON limits and a 1 MiB ceiling. Use `from_payload` only after a bounded parse that rejects duplicate keys. The [Draft 2020-12 schema](schemas/add-bundle.schema.json) is available as `add::ADD_BUNDLE_SCHEMA`. The reader also checks integer spellings, the policy floor of 1.3.0, strict ordering and trace counts. `encode` validates before emitting canonical JSON.
 
 A deferred gate needs a note beginning with `J-DEFERRED: `. Stale forged notes preclude a graph-impact pass, and unresolved challenges preclude a challenge pass. Both `authority_boundary` flags must be false even if every gate passes. Domain Acceptance and release authorization under `AoU-5` remain separate human decisions.
+
+## Check a verification recipe
+
+Use `verification::VerificationRecipe::decode(bytes, &limits)` to read [`critx.verification-recipe/1`](schemas/verification-recipe.schema.json) with the default features. The [fixture](tests/golden/verification-recipe.json) covers C, C++ and Rust. The reader applies the caller's JSON limits within 1 MiB, rejects duplicate decoded keys and checks relationships between steps. Call `validate` after constructing a recipe in Rust. `encode` validates before producing canonical JSON. Plain Serde deserialization checks object shape only.
+
+A recipe describes up to 256 ordered steps. Each tool takes up to 128 literal arguments and 64 strictly sorted environment names. Each step allows 1,024 input and recorded output bindings combined. Compare the inventory and tool pins against independent expectations. Supply the five observations from one replay to `verification::admit_replay_step`. The library performs no execution, and the recipe's `executed`, `certified` and `authorized` fields must all be false.
 
 ## Check a saved review
 
@@ -103,6 +109,6 @@ The [Wire proof records](https://github.com/CritX-AI/critx-foundation/blob/main/
 
 ## Refusals and boundaries
 
-Lifecycle, proof, ADD, and saved-review readers return `critx_wire::Refusal`. Match `code` to distinguish unsupported format, malformed input, limit, missing artifact, binding mismatch and invalid relationship. Preserve the typed location and `next` action when forwarding a refusal. A pointer can contain a decoded member name, including control characters. Use `Display` for a bounded, escaped summary rather than parsing it back into a location.
+Lifecycle, proof, ADD, verification recipe and saved-review readers return `critx_wire::Refusal`. Match `code` to distinguish unsupported format, malformed input, limit, missing artifact, binding mismatch and invalid relationship. Preserve the typed location and `next` action when forwarding a refusal. A pointer can contain a decoded member name, including control characters. Use `Display` for a bounded, escaped summary rather than parsing it back into a location.
 
 With `review`, distinguish `ReviewError::Invalid` from `LimitExceeded` and `Cancelled`. The latter two leave the computation incomplete; neither establishes eligibility. Inspect `ReviewError::Wire` for the underlying wire error. The libraries do not write logs, set exit status, read ambient files, fetch schemas or grant authority.

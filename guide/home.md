@@ -61,6 +61,10 @@ When organizations migrate legacy deployment stacks, normalize requirement sets,
 
 External assessors, air-gapped CI gates, and release boards rarely trust — or want to execute — a supplier's build scripts, model generators, or solver toolchains. Packaging artifacts and [`critx.add-bundle/1`](file-add-bundle.md) records against a flat inventory lets [CritX CERT](https://critx.ai/cert/) audit every binding, policy obligation, and review unit offline from raw bytes alone.
 
+### 05 Repeat a supplier's verification
+
+Use a [verification recipe](proof.md) to identify the inputs, tool and expected outputs for each C, C++ or Rust check. Workflow can declare the same steps in a new project, during migration or in an external overlay that leaves the source tree unchanged. An examiner can check the original reports offline and compare them with outputs from an independent replay.
+
 ## Stepwise adoption
 
 1. **01 Bind individual files and receipts:** Embed `critx-wire` or use `regen` and `critx-cert` on existing repositories to catch byte drift, enforce deterministic JSON limits, and audit JUnit, SARIF, or SBOM outputs without changing build systems.
@@ -78,8 +82,8 @@ The remainder of this guide is organized around the concrete mechanisms in `crit
 | Upfront resource bounds | [Reader limits](limits.md) | How byte, depth, node, container, and string ceilings refuse malformed or oversized untrusted inputs before allocation or panics. |
 | Cross-view lifecycles | [Trace a decision](lifecycle.md) | How plans, critic verdicts, runs, `critx.add-bundle/1` handoffs, and release authorizations stay distinct across baseline, attempt, and delivery views. |
 | Quoted human reviews | [Check a saved review](review.md) | How `critx.review/1` ties findings and waivers to exact file revisions and quoted regions so unreviewed edits cannot inherit prior sign-off. |
-| Formal proof envelopes | [Read a proof receipt](proof.md) | How `ProofReceipt::decode_native` checks `critx-native/2` headers, pinned schemas, and solver dispositions without re-running provers. |
-| Self-applied argument | [Assurance case](assurance.md) | How Revision 8 of Foundation's GSN case binds 24 design, test, and formal proof records (`Sn1`–`Sn24`) and defeats self-authorizing bundles (`CG5`). |
-| Complete fixture audit | [Evidence gaps](gaps.md) and [All files](catalog.md) | Every `Match`, `Stale`, and `Missing` binding across the 67 originals in this guide, paired with downloadable raw bytes and `agents/all.txt`. |
+| Verification recipes and receipts | [Check a recipe and proof receipt](proof.md) | How `critx.verification-recipe/1` describes tests, static analysis, model checks and proofs, and how to interpret `critx-proof-receipt/1` evidence. |
+| Self-applied argument | [Assurance case](assurance.md) | How revision 9 binds the design, test and proof records behind the assurance goals, including the recipe reader and replay decision. |
+| Complete fixture audit | [Evidence gaps](gaps.md) and [All files](catalog.md) | Every `Match`, `Stale`, and `Missing` binding across the selected originals, paired with downloadable raw bytes and `agents/all.txt`. |
 
 See [Engineering culture](https://critx.ai/guidelines/culture/) in the CritX development guidelines for the daily team, interface, and review practices built on this foundation. CritX Foundation is licensed under the [Sustainable Use License 1.0](../LICENSE).

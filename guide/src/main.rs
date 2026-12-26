@@ -404,7 +404,7 @@ fn assemble(stage: &Path, regen: &Path, files: &[FileRecord]) -> Result<()> {
         ("limits", "Reader limits"),
         ("lifecycle", "Trace a decision"),
         ("review", "Check a review"),
-        ("proof", "Read a proof receipt"),
+        ("proof", "Check a verification recipe and proof receipt"),
         ("assurance", "Assurance case"),
         ("gaps", "Evidence gaps"),
         ("catalog", "All files"),
