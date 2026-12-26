@@ -1,10 +1,7 @@
 //! Bounded closed decoding; the caller selects the reader.
 use crate::{Code, P, Record, Refusal};
 use critx_wire::{Limits, canonical_json_bytes, parse_bounded_json_with_budget};
-use serde::{
-    Deserialize, Deserializer, Serialize,
-    de::{DeserializeOwned, IntoDeserializer},
-};
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use serde_path_to_error::Segment;
 
@@ -40,7 +37,7 @@ pub(crate) fn append_member(
 // names and array indices may escape into a public JSON pointer.
 pub(crate) fn record_shape_error(
     error: &serde_path_to_error::Error<serde_json::Error>,
-    field: fn(&str) -> bool,
+    field: impl Fn(&str) -> bool,
 ) -> Refusal {
     let mut pointer = String::new();
     for part in error.path() {
@@ -67,49 +64,6 @@ pub(crate) fn record_shape_error(
         pointer.push_str(name);
     }
     Refusal::new(Code::MalformedInput, None, pointer)
-}
-
-// Serde normally also accepts positional arrays for structs. These record shapes
-// are objects at *every* nesting level, including objects inside lists.
-macro_rules! object_codec {
-    ($ty:ident, $expected:literal) => {
-        impl<'de> serde::Deserialize<'de> for $ty {
-            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                struct Object;
-                impl<'de> serde::de::Visitor<'de> for Object {
-                    type Value = $ty;
-                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                        f.write_str($expected)
-                    }
-                    fn visit_map<A: serde::de::MapAccess<'de>>(
-                        self,
-                        map: A,
-                    ) -> Result<$ty, A::Error> {
-                        $ty::deserialize(serde::de::value::MapAccessDeserializer::new(map))
-                    }
-                }
-                d.deserialize_map(Object)
-            }
-        }
-        impl serde::Serialize for $ty {
-            fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-                $ty::serialize(self, s)
-            }
-        }
-    };
-}
-pub(crate) use object_codec;
-
-// Absent options have no JSON member. Reject explicit nulls and externally tagged
-// unit-variant objects, which Serde would otherwise accept in place of strings.
-pub(crate) fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(d).map(Some)
-}
-
-pub(crate) fn token<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
-    T::deserialize(String::deserialize(d)?.into_deserializer())
 }
 
 // For caller-constructed records, charge the compact JSON size (including escapes)

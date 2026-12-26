@@ -4,14 +4,16 @@
 //! No declaration in this module starts a process or establishes an observation.
 
 use crate::{
-    Code, P, Refusal,
-    codec::{check_size, present, record_shape_error, token, unsupported},
+    P, Refusal,
+    codec::check_size,
+    evidence::{
+        self, Bindings, closed_object, conflict, identifier, malformed, nested, present, token,
+    },
 };
 use critx_wire::{
-    Bytes, INVENTORY_FORMAT, JsonLimits, Key, Limits, RecordRef, Sha256Hex, validate_bounded_text,
-    validate_identifier, validate_reference,
+    Bytes, Key, Limits, RecordRef, Sha256Hex, validate_bounded_text, validate_reference,
 };
-use serde::{Deserialize, Deserializer, Serialize, de};
+use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
     num::NonZeroU64,
@@ -89,39 +91,9 @@ pub enum VerifierDriver {
     CustomPinned,
 }
 
-// Keep the derived field decoder private: even Type::deserialize must go through
-// deserialize_map. A public remote derive also exposes an array-accepting method.
-macro_rules! recipe_object {
-    ($(#[$attr:meta])* pub struct $name:ident { $($(#[$field_attr:meta])* pub $field:ident: $ty:ty,)+ }) => {
-        $(#[$attr])*
-        #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-        pub struct $name {
-            $($(#[$field_attr])* pub $field: $ty,)+
-        }
-        impl<'de> Deserialize<'de> for $name {
-            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                struct Object;
-                impl<'de> de::Visitor<'de> for Object {
-                    type Value = $name;
-                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                        f.write_str(concat!(stringify!($name), " object"))
-                    }
-                    fn visit_map<M: de::MapAccess<'de>>(self, map: M) -> Result<$name, M::Error> {
-                        #[derive(Deserialize)]
-                        #[serde(deny_unknown_fields)]
-                        struct Fields { $($(#[$field_attr])* $field: $ty,)+ }
-                        let Fields { $($field,)+ } =
-                            Fields::deserialize(de::value::MapAccessDeserializer::new(map))?;
-                        Ok($name { $($field,)+ })
-                    }
-                }
-                d.deserialize_map(Object)
-            }
-        }
-    };
-}
-
-recipe_object! {
+closed_object! {
+    plain
+    #[derive(Eq)]
     /// Literal arguments exclude argv[0]. A custom driver always needs an executable digest.
     pub struct VerificationToolPin {
         #[serde(deserialize_with = "token")]
@@ -137,7 +109,9 @@ recipe_object! {
     }
 }
 
-recipe_object! {
+closed_object! {
+    plain
+    #[derive(Eq)]
     /// Requested obligations cannot weaken the examiner's policy.
     pub struct FormalObligations {
         pub require_unwinding_assertions: bool,
@@ -149,7 +123,9 @@ recipe_object! {
     }
 }
 
-recipe_object! {
+closed_object! {
+    plain
+    #[derive(Eq)]
     /// Distinguish the supplier's original artifact from the replay destination.
     pub struct ExpectedVerificationOutput {
         pub role: String,
@@ -160,7 +136,9 @@ recipe_object! {
     }
 }
 
-recipe_object! {
+closed_object! {
+    plain
+    #[derive(Eq)]
     pub struct VerificationStep {
         pub id: String,
         pub title: String,
@@ -179,28 +157,30 @@ recipe_object! {
     }
 }
 
-recipe_object! {
-    /// Each member is required. Even standalone deserialization refuses a true flag.
+closed_object! {
+    /// All claims must be present and false.
+    ///
+    /// ```compile_fail
+    /// fn bypass<'de, T: serde::Deserialize<'de>>() {}
+    /// bypass::<critx_protocol::verification::RecipeAuthorityBoundary>();
+    /// ```
+    #[derive(Eq)]
     pub struct RecipeAuthorityBoundary {
-        #[serde(deserialize_with = "no_claim")]
         pub executed: bool,
-        #[serde(deserialize_with = "no_claim")]
         pub certified: bool,
-        #[serde(deserialize_with = "no_claim")]
         pub authorized: bool,
     }
 }
 
-fn no_claim<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
-    if bool::deserialize(d)? {
-        return Err(de::Error::custom("recipe authority must be false"));
-    }
-    Ok(false)
-}
-
-recipe_object! {
+closed_object! {
     /// Ordered step declarations for a single inventory. Use [`Self::decode`] for
-    /// untrusted bytes. Serde alone checks object shape without applying reader budgets.
+    /// untrusted bytes.
+    ///
+    /// ```compile_fail
+    /// fn bypass<'de, T: serde::Deserialize<'de>>() {}
+    /// bypass::<critx_protocol::verification::VerificationRecipe>();
+    /// ```
+    #[derive(Eq)]
     pub struct VerificationRecipe {
         pub format: String,
         pub id: String,
@@ -211,6 +191,7 @@ recipe_object! {
         pub guidelines_policy_sha256: Option<Sha256Hex>,
         pub inventory: RecordRef,
         pub steps: Vec<VerificationStep>,
+        #[serde(deserialize_with = "nested")]
         pub authority: RecipeAuthorityBoundary,
     }
 }
@@ -261,27 +242,6 @@ fn field(name: &str) -> bool {
     )
 }
 
-fn malformed(at: impl Into<String>) -> Refusal {
-    Refusal::new(Code::MalformedInput, None, at)
-}
-fn conflict(at: impl Into<String>) -> Refusal {
-    Refusal::new(Code::InvalidRelationship, None, at)
-}
-
-fn identifier(value: &str, at: &str) -> P<()> {
-    if matches!(value, "." | "..") || validate_identifier(value, at).is_err() {
-        return Err(malformed(at));
-    }
-    Ok(())
-}
-
-fn text(value: &str, at: &str) -> P<()> {
-    if validate_bounded_text(value, MAX_TEXT_BYTES, at).is_err() || value.trim().is_empty() {
-        return Err(malformed(at));
-    }
-    Ok(())
-}
-
 impl VerificationRecipe {
     pub const FORMAT: &'static str = VERIFICATION_RECIPE_FORMAT;
 
@@ -290,29 +250,14 @@ impl VerificationRecipe {
     /// # Errors
     /// The input exceeds a budget or violates the recipe contract.
     pub fn decode(bytes: &[u8], limits: &Limits) -> P<Self> {
-        let json = JsonLimits {
-            max_bytes: limits.json.max_bytes.min(MAX_VERIFICATION_RECIPE_BYTES),
-            ..limits.json
-        };
-        let value =
-            critx_wire::parse_record_json(bytes, json, |_, name| field(name)).map_err(|e| {
-                let mut r = Refusal::from(e);
-                if r.pointer == "/limits/json/max_bytes"
-                    && json.max_bytes == MAX_VERIFICATION_RECIPE_BYTES
-                {
-                    r.pointer = BYTE_LIMIT.into();
-                }
-                r
-            })?;
-        let format = value
-            .get("format")
-            .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| malformed("/format"))?;
-        if format != Self::FORMAT {
-            return Err(unsupported());
-        }
-        let recipe: Self = serde_path_to_error::deserialize(value)
-            .map_err(|error| record_shape_error(&error, field))?;
+        let recipe: Self = evidence::read(
+            bytes,
+            limits,
+            MAX_VERIFICATION_RECIPE_BYTES,
+            BYTE_LIMIT,
+            Self::FORMAT,
+            |_, name| field(name),
+        )?;
         recipe.validate()?;
         Ok(recipe)
     }
@@ -322,16 +267,22 @@ impl VerificationRecipe {
     /// # Errors
     /// A field, bound or relationship is invalid.
     pub fn validate(&self) -> P<()> {
-        if self.format != Self::FORMAT {
-            return Err(unsupported());
-        }
+        self.checked_bindings().map(|_| ())
+    }
+
+    /// Collect each input and recorded output once, in inventory key order.
+    ///
+    /// # Errors
+    /// Invalid recipes include conflicting originals and inventory self-references.
+    pub fn all_bindings(&self) -> P<BTreeMap<String, Bytes>> {
+        self.checked_bindings().map(Bindings::by_key)
+    }
+
+    fn checked_bindings(&self) -> P<Bindings<'_>> {
+        evidence::header(&self.format, Self::FORMAT, &self.id, &self.inventory)?;
         if self.authority.executed || self.authority.certified || self.authority.authorized {
             return Err(conflict("/authority"));
         }
-        if self.inventory.format != INVENTORY_FORMAT {
-            return Err(malformed("/inventory/format"));
-        }
-        identifier(&self.id, "/id")?;
         if self.steps.is_empty() {
             return Err(malformed("/steps"));
         }
@@ -341,10 +292,7 @@ impl VerificationRecipe {
         check_size(self, MAX_VERIFICATION_RECIPE_BYTES, BYTE_LIMIT)?;
 
         let mut ids = BTreeSet::new();
-        let mut bindings = Bindings {
-            inventory: &self.inventory.key,
-            originals: BTreeMap::new(),
-        };
+        let mut bindings = Bindings::for_inventory(&self.inventory);
         for (i, step) in self.steps.iter().enumerate() {
             let at = format!("/steps/{i}");
             identifier(&step.id, &format!("{at}/id"))?;
@@ -353,7 +301,7 @@ impl VerificationRecipe {
             }
             step.check(&at, &mut bindings)?;
         }
-        Ok(())
+        Ok(bindings)
     }
 
     /// Emit compact JSON with recursively sorted keys and the declared step and argv order.
@@ -363,26 +311,6 @@ impl VerificationRecipe {
     pub fn encode(&self) -> P<Vec<u8>> {
         self.validate()?;
         Ok(critx_wire::canonical_json_bytes(self)?)
-    }
-}
-
-// An inventory cannot list itself. The same original can support several steps.
-struct Bindings<'a> {
-    inventory: &'a Key,
-    originals: BTreeMap<&'a Key, &'a Bytes>,
-}
-
-impl<'a> Bindings<'a> {
-    fn check(&mut self, bytes: &'a Bytes, at: &str) -> P<()> {
-        if &bytes.key == self.inventory
-            || self
-                .originals
-                .insert(&bytes.key, bytes)
-                .is_some_and(|prior| prior != bytes)
-        {
-            return Err(conflict(at));
-        }
-        Ok(())
     }
 }
 
@@ -402,7 +330,7 @@ impl VerificationToolPin {
             return Err(malformed(format!("{at}/executable")));
         }
         if let Some(version) = &self.version {
-            text(version, &format!("{at}/version"))?;
+            evidence::text(version, MAX_TEXT_BYTES, &format!("{at}/version"))?;
         }
         if self.args.len() > MAX_ARGV {
             return Err(Refusal::limit(
@@ -444,7 +372,7 @@ impl VerificationToolPin {
 
 impl VerificationStep {
     fn check<'a>(&'a self, at: &str, bindings: &mut Bindings<'a>) -> P<()> {
-        text(&self.title, &format!("{at}/title"))?;
+        evidence::text(&self.title, MAX_TEXT_BYTES, &format!("{at}/title"))?;
         let formal = match self.pillar {
             VerificationPillar::ModelCheck => {
                 if self.strength < VerificationStrength::V4 {
@@ -487,7 +415,7 @@ impl VerificationStep {
             return Err(conflict(format!("{at}/inputs")));
         }
         for (i, bytes) in self.inputs.iter().enumerate() {
-            bindings.check(bytes, &format!("{at}/inputs/{i}"))?;
+            bindings.raw(bytes, &format!("{at}/inputs/{i}"))?;
         }
         self.check_outputs(at, bindings)
     }
@@ -527,7 +455,7 @@ impl VerificationStep {
                 return Err(conflict(format!("{site}/output_relpath")));
             }
             if let Some(bytes) = &output.recorded {
-                bindings.check(bytes, &format!("{site}/recorded"))?;
+                bindings.raw(bytes, &format!("{site}/recorded"))?;
             }
         }
         Ok(())

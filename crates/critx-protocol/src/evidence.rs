@@ -1,22 +1,35 @@
-//! Shared input boundaries for measurement and instrumentation declarations.
+//! Shared declaration boundaries. Implements: FND-06, FND-07, FND-08, FND-09.
 
 use crate::{
     Code, P, Refusal,
-    codec::{record_shape_error, token, unsupported},
+    codec::{record_shape_error, unsupported},
 };
-use critx_wire::{Bytes, INVENTORY_FORMAT, JsonLimits, Limits, RecordRef};
-use serde::{Deserialize, Deserializer, de::DeserializeOwned};
+use critx_wire::{Bytes, INVENTORY_FORMAT, JsonLimits, Key, Limits, RecordRef, Sha256Hex};
+use serde::{
+    Deserialize, Deserializer,
+    de::{DeserializeOwned, IntoDeserializer},
+};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-// Only this private wrapper implements Deserialize. Even the generated field
-// decoder is local to visit_map, so a positional array cannot bypass the reader.
+// Only the private wrapper accepts input unless the type opts into direct Serde
+// decoding. All forms require maps, even when nested in a sequence.
 pub(super) struct Wire<T>(pub T);
 
-macro_rules! explicit_object {
+macro_rules! closed_object {
+    (plain $(#[$attr:meta])* pub struct $name:ident { $($fields:tt)* }) => {
+        $crate::evidence::closed_object! {
+            $(#[$attr])* pub struct $name { $($fields)* }
+        }
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                $crate::evidence::nested(d)
+            }
+        }
+    };
     ($(#[$attr:meta])* pub struct $name:ident { $($(#[$field_attr:meta])* pub $field:ident: $ty:ty,)+ }) => {
         $(#[$attr])*
-        #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+        #[derive(Clone, Debug, PartialEq, serde::Serialize)]
         pub struct $name {
             $($(#[$field_attr])* pub $field: $ty,)+
         }
@@ -42,7 +55,19 @@ macro_rules! explicit_object {
         }
     };
 }
-pub(super) use explicit_object;
+pub(super) use closed_object;
+
+// Absent options have no JSON member. Reject explicit nulls and externally tagged
+// unit-variant objects, which Serde would otherwise accept in place of strings.
+pub(crate) fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+pub(crate) fn token<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<T, D::Error> {
+    T::deserialize(String::deserialize(d)?.into_deserializer())
+}
 
 pub(super) fn nested<'de, T, D: Deserializer<'de>>(d: D) -> Result<T, D::Error>
 where
@@ -117,7 +142,14 @@ pub(super) fn field(name: &str) -> bool {
     )
 }
 
-pub(super) fn read<T>(bytes: &[u8], limits: &Limits, max: usize, cap: &str, format: &str) -> P<T>
+pub(super) fn read<T>(
+    bytes: &[u8],
+    limits: &Limits,
+    max: usize,
+    cap: &str,
+    format: &str,
+    field: fn(&str, &str) -> bool,
+) -> P<T>
 where
     Wire<T>: DeserializeOwned,
 {
@@ -125,14 +157,20 @@ where
         max_bytes: limits.json.max_bytes.min(max),
         ..limits.json
     };
-    let value =
-        critx_wire::parse_record_json(bytes, json, |_, name| field(name)).map_err(|err| {
-            let mut r = Refusal::from(err);
-            if r.pointer == "/limits/json/max_bytes" && json.max_bytes == max {
-                r.pointer = cap.into();
-            }
-            r
-        })?;
+    let value = critx_wire::parse_record_json(bytes, json, field).map_err(|err| {
+        let mut r = Refusal::from(err);
+        if r.pointer == "/limits/json/max_bytes" && json.max_bytes == max {
+            r.pointer = cap.into();
+        }
+        r
+    })?;
+    payload(value, format, |name| field("", name))
+}
+
+pub(super) fn payload<T>(value: Value, format: &str, field: impl Fn(&str) -> bool) -> P<T>
+where
+    Wire<T>: DeserializeOwned,
+{
     match value.get("format").and_then(Value::as_str) {
         None => return Err(malformed("/format")),
         Some(id) if id != format => return Err(unsupported()),
@@ -182,19 +220,121 @@ pub(super) fn header(format: &str, expected: &str, id: &str, inventory: &RecordR
     identifier(id, "/id")
 }
 
-pub(super) fn bindings<'a>(
-    inventory: &RecordRef,
-    originals: impl IntoIterator<Item = (&'static str, &'a Bytes)>,
-) -> P<BTreeMap<String, Bytes>> {
-    let mut entries = BTreeMap::new();
-    for (site, bytes) in originals {
-        if inventory.key == bytes.key
-            || entries
-                .insert(bytes.key.as_str().to_owned(), bytes.clone())
-                .is_some_and(|prior| prior != *bytes)
-        {
-            return Err(conflict(site));
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Role<'a> {
+    Lock,
+    Record(&'a str),
+}
+
+// Borrow the originals during validation. Only inventory callers need owned copies.
+#[derive(Default)]
+pub(super) struct Bindings<'a> {
+    inventory: Option<&'a Key>,
+    entries: BTreeMap<&'a Key, (u64, &'a Sha256Hex, Option<Role<'a>>)>,
+}
+
+impl<'a> Bindings<'a> {
+    pub(super) fn for_inventory(inventory: &'a RecordRef) -> Self {
+        Self {
+            inventory: Some(&inventory.key),
+            ..Self::default()
         }
     }
-    Ok(entries)
+
+    pub(super) fn originals(self) -> impl Iterator<Item = Bytes> {
+        self.entries
+            .into_iter()
+            .map(|(key, (byte_len, sha256, _))| Bytes {
+                key: key.clone(),
+                byte_len,
+                sha256: sha256.clone(),
+            })
+    }
+
+    pub(super) fn by_key(self) -> BTreeMap<String, Bytes> {
+        self.originals()
+            .map(|b| (b.key.as_str().to_owned(), b))
+            .collect()
+    }
+
+    fn insert(
+        &mut self,
+        key: &'a Key,
+        len: u64,
+        digest: &'a Sha256Hex,
+        role: Option<Role<'a>>,
+        at: &str,
+    ) -> P<()> {
+        if self.inventory == Some(key) {
+            return Err(conflict(at));
+        }
+        if let Some((old_len, old_digest, old_role)) = self.entries.get_mut(key) {
+            if *old_len != len || *old_digest != digest {
+                return Err(conflict(at));
+            }
+            if let Some(next) = role
+                && old_role.replace(next).is_some_and(|prev| prev != next)
+            {
+                return Err(conflict(at));
+            }
+        } else {
+            self.entries.insert(key, (len, digest, role));
+        }
+        Ok(())
+    }
+
+    pub(super) fn lock(&mut self, bytes: &'a Bytes, at: &str) -> P<()> {
+        self.insert(
+            &bytes.key,
+            bytes.byte_len,
+            &bytes.sha256,
+            Some(Role::Lock),
+            at,
+        )
+    }
+
+    pub(super) fn raw(&mut self, bytes: &'a Bytes, at: &str) -> P<()> {
+        self.insert(&bytes.key, bytes.byte_len, &bytes.sha256, None, at)
+    }
+
+    pub(super) fn record(&mut self, r: &'a RecordRef, at: &str, formats: &[&str]) -> P<()> {
+        // Transformations admit any Wire format. Reuse its serializer's grammar
+        // for references constructed directly by producers.
+        let valid = if formats.is_empty() {
+            serde_json::to_writer(std::io::sink(), r).is_ok()
+        } else {
+            formats.contains(&r.format.as_str())
+        };
+        if !valid {
+            return Err(malformed(format!("{at}/format")));
+        }
+        self.insert(
+            &r.key,
+            r.byte_len,
+            &r.sha256,
+            Some(Role::Record(r.format.as_str())),
+            at,
+        )
+    }
+
+    pub(super) fn records(&mut self, refs: &'a [RecordRef], at: &str, formats: &[&str]) -> P<()> {
+        if !refs.iter().is_sorted_by(|a, b| a.key < b.key) {
+            return Err(conflict(at));
+        }
+        for (i, r) in refs.iter().enumerate() {
+            self.record(r, &format!("{at}/{i}"), formats)?;
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn bindings<'a>(
+    inventory: &'a RecordRef,
+    originals: impl IntoIterator<Item = (&'static str, &'a Bytes)>,
+) -> P<Bindings<'a>> {
+    let mut bindings = Bindings::for_inventory(inventory);
+    for (site, bytes) in originals {
+        bindings.raw(bytes, site)?;
+    }
+    Ok(bindings)
 }

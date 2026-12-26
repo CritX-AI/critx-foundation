@@ -562,3 +562,46 @@ fn passing_gates_never_authorize_acceptance_or_release() -> Result {
     check_rejection(&missing, Code::MalformedInput, "/authority_boundary")?;
     Ok(())
 }
+
+/// Verifies: FND-06-4.
+#[test]
+fn one_gate_binds_three_kinds_of_evidence() -> Result {
+    let limits = Limits::default();
+    let mut bundle = AddBundle::decode(GOLDEN.as_bytes(), &limits)?;
+    let originals = [
+        (
+            "equivalence.json",
+            include_bytes!("golden/instrumentation-equivalence.json").as_slice(),
+        ),
+        (
+            "measurement.json",
+            include_bytes!("golden/target-measurement.json").as_slice(),
+        ),
+        (
+            "recipe.json",
+            include_bytes!("golden/verification-recipe.json").as_slice(),
+        ),
+    ];
+    let gate = bundle.gates.first_mut().ok_or("missing gate")?;
+    for (key, bytes) in originals {
+        gate.evidence.push(critx_wire::Bytes {
+            key: critx_wire::Key::parse(key)?,
+            byte_len: bytes.len() as u64,
+            sha256: sha256_hex(bytes),
+        });
+    }
+    let decoded = AddBundle::decode(&bundle.encode()?, &limits)?;
+    let entries = decoded.all_bindings()?;
+    assert_eq!(entries.len(), 6);
+    for (key, bytes) in originals {
+        let binding = entries
+            .iter()
+            .find(|b| b.key.as_str() == key)
+            .ok_or("missing evidence")?;
+        assert_eq!(
+            (binding.byte_len, &binding.sha256),
+            (bytes.len() as u64, &sha256_hex(bytes))
+        );
+    }
+    Ok(())
+}

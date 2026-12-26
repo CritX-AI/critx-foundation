@@ -1,7 +1,4 @@
-use crate::{
-    Code, P, Refusal,
-    codec::{object_codec, record_shape_error},
-};
+use crate::{Code, P, Refusal, codec::record_shape_error, evidence::closed_object};
 use critx_wire::{Digest, JsonLimits, canonical_json_bytes, parse_record_json};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
@@ -200,13 +197,14 @@ fn unique_ids<'a>(values: impl Iterator<Item = &'a str>, at: &str) -> P<()> {
     }
     Ok(())
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ArtifactBinding {
-    pub id: String,
-    pub format: String,
-    pub digest: Digest,
-    pub bytes: u64,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct ArtifactBinding {
+        pub id: String,
+        pub format: String,
+        pub digest: Digest,
+        pub bytes: u64,
+    }
 }
 #[cfg_attr(
     test,
@@ -238,49 +236,52 @@ pub enum ProofDisposition {
     Unknown,
     Error,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ProofTool {
-    pub package: String,
-    pub version: String,
-    pub executable: ArtifactBinding,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct ProofTool {
+        pub package: String,
+        pub version: String,
+        pub executable: ArtifactBinding,
+    }
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ProofExecution {
-    #[serde(deserialize_with = "nullable")]
-    pub receipt: Option<ArtifactBinding>,
-    pub environment: ArtifactBinding,
-    pub isolation_profile: String,
-    #[serde(deserialize_with = "nullable")]
-    pub observation: Option<ArtifactBinding>,
-    #[serde(deserialize_with = "nullable")]
-    pub started_at_ms: Option<u64>,
-    #[serde(deserialize_with = "nullable")]
-    pub completed_at_ms: Option<u64>,
-    pub assumptions_checked: Vec<ArtifactBinding>,
-    pub bounds: Vec<ArtifactBinding>,
-    pub limitations: Vec<String>,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct ProofExecution {
+        #[serde(deserialize_with = "nullable")]
+        pub receipt: Option<ArtifactBinding>,
+        pub environment: ArtifactBinding,
+        pub isolation_profile: String,
+        #[serde(deserialize_with = "nullable")]
+        pub observation: Option<ArtifactBinding>,
+        #[serde(deserialize_with = "nullable")]
+        pub started_at_ms: Option<u64>,
+        #[serde(deserialize_with = "nullable")]
+        pub completed_at_ms: Option<u64>,
+        pub assumptions_checked: Vec<ArtifactBinding>,
+        pub bounds: Vec<ArtifactBinding>,
+        pub limitations: Vec<String>,
+    }
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ProofReceipt {
-    pub format: String,
-    pub id: String,
-    pub revision: u64,
-    pub statement: ArtifactBinding,
-    #[serde(deserialize_with = "nullable")]
-    pub model: Option<ArtifactBinding>,
-    pub assumptions: Vec<ArtifactBinding>,
-    pub theorems: Vec<String>,
-    pub tool: ProofTool,
-    pub effective_configuration: Digest,
-    pub inputs: Vec<ArtifactBinding>,
-    pub outputs: Vec<ArtifactBinding>,
-    pub logs: Vec<ArtifactBinding>,
-    pub disposition: ProofDisposition,
-    pub execution: ProofExecution,
-    pub exclusions: Vec<String>,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct ProofReceipt {
+        pub format: String,
+        pub id: String,
+        pub revision: u64,
+        pub statement: ArtifactBinding,
+        #[serde(deserialize_with = "nullable")]
+        pub model: Option<ArtifactBinding>,
+        pub assumptions: Vec<ArtifactBinding>,
+        pub theorems: Vec<String>,
+        pub tool: ProofTool,
+        pub effective_configuration: Digest,
+        pub inputs: Vec<ArtifactBinding>,
+        pub outputs: Vec<ArtifactBinding>,
+        pub logs: Vec<ArtifactBinding>,
+        pub disposition: ProofDisposition,
+        pub execution: ProofExecution,
+        pub exclusions: Vec<String>,
+    }
 }
 #[cfg_attr(
     test,
@@ -380,8 +381,3 @@ impl ProofReceipt {
         texts(&self.exclusions, "/exclusions")
     }
 }
-
-object_codec!(ArtifactBinding, "a proof receipt object");
-object_codec!(ProofExecution, "a proof receipt object");
-object_codec!(ProofTool, "a proof receipt object");
-object_codec!(ProofReceipt, "a proof receipt object");

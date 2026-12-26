@@ -3,13 +3,12 @@ use critx_protocol::{
     Action, Code, P, Refusal,
     verification::{
         MAX_ARGV, MAX_BINDINGS_PER_STEP, MAX_ENV, MAX_STEPS, MAX_VERIFICATION_RECIPE_BYTES,
-        ProjectOnboardingMode, RecipeAuthorityBoundary, ReplayVerdict, VERIFICATION_RECIPE_FORMAT,
+        ProjectOnboardingMode, ReplayVerdict, VERIFICATION_RECIPE_FORMAT,
         VERIFICATION_RECIPE_SCHEMA, VerificationLanguage, VerificationPillar, VerificationRecipe,
         VerificationStrength, VerifierDriver, admit_replay_step,
     },
 };
 use critx_wire::{Bytes, Key, Limits, canonical_json_bytes, inventory_bytes, sha256_hex};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -52,6 +51,7 @@ fn refused<T>(result: P<T>, code: Code, pointer: &str) -> Result {
 fn reject_constructed(recipe: &VerificationRecipe) -> Result {
     let error = recipe.validate().err().ok_or("accepted invalid recipe")?;
     assert_eq!(recipe.encode(), Err(error.clone()));
+    assert_eq!(recipe.all_bindings(), Err(error.clone()));
     let decoded = decode_value(&serde_json::to_value(recipe)?)?;
     if error.code == Code::Limit {
         assert_eq!(decoded, Err(error));
@@ -87,10 +87,7 @@ fn explicit_reader_round_trips_all_four_pillars() -> Result {
     )?;
     let value: Value = serde_json::from_str(GOLDEN)?;
     assert!(schema()?.is_valid(&value));
-    assert_eq!(
-        recipe,
-        serde_json::from_value::<VerificationRecipe>(value.clone())?
-    );
+    assert_eq!(recipe, decode_value(&value)??);
     assert_eq!(recipe.encode()?, GOLDEN.as_bytes());
     assert_eq!(recipe.encode()?, canonical_json_bytes(&value)?);
     assert_eq!(
@@ -121,6 +118,10 @@ fn explicit_reader_round_trips_all_four_pillars() -> Result {
         .collect();
     originals.sort_by(|a, b| a.key.cmp(&b.key));
     originals.dedup();
+    assert_eq!(
+        recipe.all_bindings()?.into_values().collect::<Vec<_>>(),
+        originals
+    );
     let inventory = inventory_bytes(&originals, &Limits::default())?;
     assert_eq!(recipe.inventory.byte_len, u64::try_from(inventory.len())?);
     assert_eq!(recipe.inventory.sha256, sha256_hex(&inventory));
@@ -544,7 +545,7 @@ fn formal_steps_require_matching_strength_and_obligations() -> Result {
 /// Verifies: FND-07-4.
 #[test]
 fn no_recipe_can_assert_authority() -> Result {
-    assert!(RecipeAuthorityBoundary::deserialize(json!([false, false, false])).is_err());
+    assert!(decode_value(&change("/authority", json!([false, false, false]))?)?.is_err());
     let validator = schema()?;
     for flag in ["executed", "certified", "authorized"] {
         let mut r = recipe()?;
@@ -557,10 +558,11 @@ fn no_recipe_can_assert_authority() -> Result {
         assert!(!validator.is_valid(&value));
         refused(r.validate(), Code::InvalidRelationship, "/authority")?;
         reject_constructed(&r)?;
-        assert!(
-            serde_json::from_value::<RecipeAuthorityBoundary>(serde_json::to_value(&r.authority)?)
-                .is_err()
-        );
+        refused(
+            decode_value(&value)?,
+            Code::InvalidRelationship,
+            "/authority",
+        )?;
         value
             .get_mut("authority")
             .and_then(Value::as_object_mut)

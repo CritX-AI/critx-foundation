@@ -6,8 +6,11 @@
 pub use crate::measurement::MeasurementEnvironment;
 use crate::{
     Code, P, Refusal,
-    codec::{check_size, object_codec, present, record_shape_error, token},
-    evidence::{self, conflict, explicit_object, identifier, malformed, nested, optional_token},
+    codec::{check_size, record_shape_error},
+    evidence::{
+        self, Bindings, closed_object, conflict, identifier, malformed, nested, optional_token,
+        present, token,
+    },
 };
 use critx_wire::{Bytes, JsonLimits, Limits, RecordRef};
 use serde::{Deserialize, Serialize};
@@ -44,7 +47,8 @@ pub enum ProbeSinkKind {
     DisabledInRelease,
 }
 
-explicit_object! {
+closed_object! {
+    #[derive(Eq)]
     /// Probes must declare neither shared mutable control state nor allocation
     /// in the control loop. The examiner checks the implementation separately.
     ///
@@ -60,17 +64,17 @@ explicit_object! {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct TimingEquivalenceBudget {
-    pub deadline_us: NonZeroU64,
-    pub max_overhead_us: u64,
-    pub require_instrumented_within_deadline: bool,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct TimingEquivalenceBudget {
+        pub deadline_us: NonZeroU64,
+        pub max_overhead_us: u64,
+        pub require_instrumented_within_deadline: bool,
+    }
 }
 
-object_codec!(TimingEquivalenceBudget, "a timing budget object");
-
-explicit_object! {
+closed_object! {
+    #[derive(Eq)]
     /// All three fields must be present and false.
     ///
     /// ```compile_fail
@@ -84,7 +88,8 @@ explicit_object! {
     }
 }
 
-explicit_object! {
+closed_object! {
+    #[derive(Eq)]
     /// Use [`Self::decode`] to check the bounded declaration and its relationships.
     ///
     /// ```compile_fail
@@ -136,6 +141,7 @@ impl InstrumentationEquivalence {
             MAX_INSTRUMENTATION_EQUIVALENCE_BYTES,
             BYTE_LIMIT,
             INSTRUMENTATION_EQUIVALENCE_FORMAT,
+            |_, name| evidence::field(name),
         )?;
         record.validate()?;
         Ok(record)
@@ -144,7 +150,7 @@ impl InstrumentationEquivalence {
     /// # Errors
     /// A declaration violates a field, size or binding constraint.
     pub fn validate(&self) -> P<()> {
-        self.all_bindings().map(|_| ())
+        self.checked_bindings().map(|_| ())
     }
 
     /// # Errors
@@ -159,6 +165,10 @@ impl InstrumentationEquivalence {
     /// # Errors
     /// Invalid declarations include conflicting originals and inventory self-references.
     pub fn all_bindings(&self) -> P<BTreeMap<String, Bytes>> {
+        self.checked_bindings().map(Bindings::by_key)
+    }
+
+    fn checked_bindings(&self) -> P<Bindings<'_>> {
         evidence::header(
             &self.format,
             INSTRUMENTATION_EQUIVALENCE_FORMAT,
@@ -209,32 +219,32 @@ impl InstrumentationEquivalence {
     }
 }
 
-/// One recorded observation. Use [`decode_trace_jsonl`] for untrusted streams.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct EquivalenceTraceRow {
-    pub stimulus_id: String,
-    pub decision: String,
-    #[serde(default)]
-    pub outputs: BTreeMap<String, i64>,
-    pub final_state: String,
-    pub fault_latched: bool,
-    pub exit_code: i32,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub elapsed_us: Option<u64>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub probe_events: Option<u64>,
+closed_object! {
+    plain
+    /// One recorded observation. Use [`decode_trace_jsonl`] for untrusted streams.
+    #[derive(Eq)]
+    pub struct EquivalenceTraceRow {
+        pub stimulus_id: String,
+        pub decision: String,
+        #[serde(default)]
+        pub outputs: BTreeMap<String, i64>,
+        pub final_state: String,
+        pub fault_latched: bool,
+        pub exit_code: i32,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub elapsed_us: Option<u64>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub probe_events: Option<u64>,
+    }
 }
-
-object_codec!(EquivalenceTraceRow, "a trace row object");
 
 impl EquivalenceTraceRow {
     /// Compare behavior for one stimulus. Duration and probe counts can differ.

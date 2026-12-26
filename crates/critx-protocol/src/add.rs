@@ -5,16 +5,16 @@
 
 use crate::{
     Code, P, Refusal,
-    codec::{object_codec, record_shape_error, unsupported},
+    codec::unsupported,
+    evidence::{
+        self, Bindings, closed_object, conflict, identifier, malformed, nested, present, token,
+    },
 };
-use critx_wire::{Bytes, INVENTORY_FORMAT, JsonLimits, Key, Limits, RecordRef, Sha256Hex};
+use critx_wire::{Bytes, INVENTORY_FORMAT, Limits, RecordRef};
 use semver::Version;
-use serde::{
-    Deserialize, Deserializer, Serialize, Serializer,
-    de::{IntoDeserializer, MapAccess, Visitor, value::MapAccessDeserializer},
-};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, num::NonZeroU64};
+use std::num::NonZeroU64;
 
 /// Format identifier for explicit handoff decoding.
 pub const ADD_BUNDLE_FORMAT: &str = "critx.add-bundle/1";
@@ -33,139 +33,90 @@ pub enum AddGateStatus {
     Deferred,
 }
 
-/// Coverage and outstanding issues for the selected revision.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct AddTraceSummary {
-    pub requirements_total: u64,
-    pub implemented_count: u64,
-    pub verified_count: u64,
-    pub stale_forged_notes: u64,
-    pub unresolved_challenges: u64,
-}
-
-/// One rule and its original evidence, ordered by logical key.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct AddGateRow {
-    pub rule_id: String,
-    #[serde(deserialize_with = "status")]
-    pub status: AddGateStatus,
-    pub evidence: Vec<Bytes>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub note: Option<String>,
-}
-
-/// Both fields must be present and false, regardless of the gate outcomes.
-///
-/// ```compile_fail
-/// fn bypass<'de, T: serde::Deserialize<'de>>() {}
-/// bypass::<critx_protocol::add::AddAuthorityBoundary>();
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct AddAuthorityBoundary {
-    pub domain_acceptance: bool,
-    pub release_authorized: bool,
-}
-
-/// A producer's technical readiness declaration. Decode untrusted bytes with
-/// [`Self::decode`]; [`Self`] omits [`serde::Deserialize`] so callers cannot bypass
-/// bounded parsing or relationship validation.
-///
-/// ```compile_fail
-/// fn bypass<'de, T: serde::Deserialize<'de>>() {}
-/// bypass::<critx_protocol::add::AddBundle>();
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct AddBundle {
-    pub format: String,
-    pub id: String,
-    pub revision: NonZeroU64,
-    pub policy_version: String,
-    pub guidelines_lock: Bytes,
-    pub assurance_case: RecordRef,
-    pub repo_graph: RecordRef,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub repo_graph_forge: Option<RecordRef>,
-    pub trace_summary: AddTraceSummary,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub transformations: Vec<RecordRef>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub infra_inventory: Option<RecordRef>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub reviews: Vec<RecordRef>,
-    pub gates: Vec<AddGateRow>,
-    #[serde(deserialize_with = "authority_boundary")]
-    pub authority_boundary: AddAuthorityBoundary,
-}
-
-object_codec!(AddTraceSummary, "a trace summary object");
-object_codec!(AddGateRow, "a gate object");
-
-impl Serialize for AddAuthorityBoundary {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        Self::serialize(self, s)
+closed_object! {
+    plain
+    /// Coverage and outstanding issues for the selected revision.
+    #[derive(Eq)]
+    pub struct AddTraceSummary {
+        pub requirements_total: u64,
+        pub implemented_count: u64,
+        pub verified_count: u64,
+        pub stale_forged_notes: u64,
+        pub unresolved_challenges: u64,
     }
 }
 
-impl Serialize for AddBundle {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        Self::serialize(self, s)
+closed_object! {
+    plain
+    /// One rule and its original evidence, ordered by logical key.
+    #[derive(Eq)]
+    pub struct AddGateRow {
+        pub rule_id: String,
+        #[serde(deserialize_with = "token")]
+        pub status: AddGateStatus,
+        pub evidence: Vec<Bytes>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub note: Option<String>,
     }
 }
 
-struct WireAddBundle(AddBundle);
-
-impl<'de> Deserialize<'de> for WireAddBundle {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct Object;
-        impl<'de> Visitor<'de> for Object {
-            type Value = WireAddBundle;
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("an ADD bundle object")
-            }
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                AddBundle::deserialize(MapAccessDeserializer::new(map)).map(WireAddBundle)
-            }
-        }
-        d.deserialize_map(Object)
+closed_object! {
+    /// Both fields must be present and false, regardless of the gate outcomes.
+    ///
+    /// ```compile_fail
+    /// fn bypass<'de, T: serde::Deserialize<'de>>() {}
+    /// bypass::<critx_protocol::add::AddAuthorityBoundary>();
+    /// ```
+    #[derive(Eq)]
+    pub struct AddAuthorityBoundary {
+        pub domain_acceptance: bool,
+        pub release_authorized: bool,
     }
 }
 
-fn authority_boundary<'de, D: Deserializer<'de>>(d: D) -> Result<AddAuthorityBoundary, D::Error> {
-    struct Object;
-    impl<'de> Visitor<'de> for Object {
-        type Value = AddAuthorityBoundary;
-        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("an authority boundary object")
-        }
-        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-            AddAuthorityBoundary::deserialize(MapAccessDeserializer::new(map))
-        }
+closed_object! {
+    /// A producer's technical readiness declaration. Decode untrusted bytes with
+    /// [`Self::decode`]; [`Self`] omits [`serde::Deserialize`] so callers cannot bypass
+    /// bounded parsing or relationship validation.
+    ///
+    /// ```compile_fail
+    /// fn bypass<'de, T: serde::Deserialize<'de>>() {}
+    /// bypass::<critx_protocol::add::AddBundle>();
+    /// ```
+    #[derive(Eq)]
+    pub struct AddBundle {
+        pub format: String,
+        pub id: String,
+        pub revision: NonZeroU64,
+        pub policy_version: String,
+        pub guidelines_lock: Bytes,
+        pub assurance_case: RecordRef,
+        pub repo_graph: RecordRef,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub repo_graph_forge: Option<RecordRef>,
+        pub trace_summary: AddTraceSummary,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub transformations: Vec<RecordRef>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub infra_inventory: Option<RecordRef>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub reviews: Vec<RecordRef>,
+        pub gates: Vec<AddGateRow>,
+        #[serde(deserialize_with = "nested")]
+        pub authority_boundary: AddAuthorityBoundary,
     }
-    d.deserialize_map(Object)
-}
-
-// Omission is distinct from an explicit null. Unit variants must be JSON strings.
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    T::deserialize(d).map(Some)
-}
-fn status<'de, D: Deserializer<'de>>(d: D) -> Result<AddGateStatus, D::Error> {
-    AddGateStatus::deserialize(String::deserialize(d)?.into_deserializer())
 }
 
 fn field(name: &str) -> bool {
@@ -202,13 +153,6 @@ fn field(name: &str) -> bool {
     )
 }
 
-fn malformed(at: impl Into<String>) -> Refusal {
-    Refusal::new(Code::MalformedInput, None, at)
-}
-fn conflict(at: impl Into<String>) -> Refusal {
-    Refusal::new(Code::InvalidRelationship, None, at)
-}
-
 impl AddBundle {
     pub const FORMAT: &'static str = ADD_BUNDLE_FORMAT;
 
@@ -217,19 +161,16 @@ impl AddBundle {
     /// # Errors
     /// The document exceeds a limit or violates the bundle contract.
     pub fn decode(bytes: &[u8], limits: &Limits) -> P<Self> {
-        let json = JsonLimits {
-            max_bytes: limits.json.max_bytes.min(MAX_ADD_BUNDLE_BYTES),
-            ..limits.json
-        };
-        let value =
-            critx_wire::parse_record_json(bytes, json, |_, name| field(name)).map_err(|e| {
-                let mut r = Refusal::from(e);
-                if r.pointer == "/limits/json/max_bytes" && json.max_bytes == MAX_ADD_BUNDLE_BYTES {
-                    r.pointer = BYTE_LIMIT.into();
-                }
-                r
-            })?;
-        Self::from_payload(value)
+        let bundle: Self = evidence::read(
+            bytes,
+            limits,
+            MAX_ADD_BUNDLE_BYTES,
+            BYTE_LIMIT,
+            Self::FORMAT,
+            |_, name| field(name),
+        )?;
+        bundle.validate()?;
+        Ok(bundle)
     }
 
     /// Check a payload already parsed under a unique-key input budget.
@@ -237,15 +178,7 @@ impl AddBundle {
     /// # Errors
     /// The format, shape or declared relationships violate the bundle contract.
     pub fn from_payload(value: Value) -> P<Self> {
-        let format = value
-            .get("format")
-            .and_then(Value::as_str)
-            .ok_or_else(|| malformed("/format"))?;
-        if format != Self::FORMAT {
-            return Err(unsupported());
-        }
-        let WireAddBundle(bundle) = serde_path_to_error::deserialize(value)
-            .map_err(|error| record_shape_error(&error, field))?;
+        let bundle: Self = evidence::payload(value, Self::FORMAT, field)?;
         bundle.validate()?;
         Ok(bundle)
     }
@@ -272,27 +205,14 @@ impl AddBundle {
     /// # Errors
     /// The bundle is invalid, including two different originals claimed at one key.
     pub fn all_bindings(&self) -> P<Vec<Bytes>> {
-        Ok(self
-            .checked_bindings()?
-            .0
-            .into_iter()
-            .map(|(key, (byte_len, sha256, _))| Bytes {
-                key: key.clone(),
-                byte_len,
-                sha256: sha256.clone(),
-            })
-            .collect())
+        Ok(self.checked_bindings()?.originals().collect())
     }
 
     fn checked_bindings(&self) -> P<Bindings<'_>> {
         if self.format != Self::FORMAT {
             return Err(unsupported());
         }
-        if matches!(self.id.as_str(), "." | "..")
-            || critx_wire::validate_identifier(&self.id, "/id").is_err()
-        {
-            return Err(malformed("/id"));
-        }
+        identifier(&self.id, "/id")?;
         if !Version::parse(&self.policy_version).is_ok_and(|v| v >= Version::new(1, 3, 0)) {
             return Err(malformed("/policy_version"));
         }
@@ -376,85 +296,6 @@ impl AddGateRow {
             }
         {
             return Err(conflict("/gates"));
-        }
-        Ok(())
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Role<'a> {
-    Lock,
-    Record(&'a str),
-}
-
-// Borrow the originals during validation. Only inventory callers need owned copies.
-#[derive(Default)]
-struct Bindings<'a>(BTreeMap<&'a Key, (u64, &'a Sha256Hex, Option<Role<'a>>)>);
-
-impl<'a> Bindings<'a> {
-    fn insert(
-        &mut self,
-        key: &'a Key,
-        len: u64,
-        digest: &'a Sha256Hex,
-        role: Option<Role<'a>>,
-        at: &str,
-    ) -> P<()> {
-        if let Some((old_len, old_digest, old_role)) = self.0.get_mut(key) {
-            if *old_len != len || *old_digest != digest {
-                return Err(conflict(at));
-            }
-            if let Some(next) = role
-                && old_role.replace(next).is_some_and(|prev| prev != next)
-            {
-                return Err(conflict(at));
-            }
-        } else {
-            self.0.insert(key, (len, digest, role));
-        }
-        Ok(())
-    }
-
-    fn lock(&mut self, bytes: &'a Bytes, at: &str) -> P<()> {
-        self.insert(
-            &bytes.key,
-            bytes.byte_len,
-            &bytes.sha256,
-            Some(Role::Lock),
-            at,
-        )
-    }
-
-    fn raw(&mut self, bytes: &'a Bytes, at: &str) -> P<()> {
-        self.insert(&bytes.key, bytes.byte_len, &bytes.sha256, None, at)
-    }
-
-    fn record(&mut self, r: &'a RecordRef, at: &str, formats: &[&str]) -> P<()> {
-        // Transformations admit any Wire format. Reuse its serializer's grammar
-        // for references constructed directly by producers.
-        let valid = if formats.is_empty() {
-            serde_json::to_writer(std::io::sink(), r).is_ok()
-        } else {
-            formats.contains(&r.format.as_str())
-        };
-        if !valid {
-            return Err(malformed(format!("{at}/format")));
-        }
-        self.insert(
-            &r.key,
-            r.byte_len,
-            &r.sha256,
-            Some(Role::Record(r.format.as_str())),
-            at,
-        )
-    }
-
-    fn records(&mut self, refs: &'a [RecordRef], at: &str, formats: &[&str]) -> P<()> {
-        if !refs.iter().is_sorted_by(|a, b| a.key < b.key) {
-            return Err(conflict(at));
-        }
-        for (i, r) in refs.iter().enumerate() {
-            self.record(r, &format!("{at}/{i}"), formats)?;
         }
         Ok(())
     }

@@ -5,8 +5,11 @@
 
 use crate::{
     P, Refusal,
-    codec::{check_size, object_codec, present, token},
-    evidence::{self, conflict, explicit_object, identifier, malformed, nested, optional_token},
+    codec::check_size,
+    evidence::{
+        self, Bindings, closed_object, conflict, identifier, malformed, nested, optional_token,
+        present, token,
+    },
 };
 use critx_wire::{Bytes, Limits, RecordRef};
 use serde::{Deserialize, Serialize};
@@ -46,55 +49,56 @@ pub enum SampleStreamFormat {
     Jsonl,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct MeasurementProvenance {
-    pub target_id: String,
-    pub artifact: Bytes,
-    pub stimulus: Bytes,
-    pub clock_domain: String,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct MeasurementProvenance {
+        pub target_id: String,
+        pub artifact: Bytes,
+        pub stimulus: Bytes,
+        pub clock_domain: String,
+    }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct SampleStreamBinding {
-    pub source: Bytes,
-    #[serde(deserialize_with = "token")]
-    pub stream_format: SampleStreamFormat,
-    pub sequence_column: String,
-    pub timestamp_column: String,
+closed_object! {
+    plain #[derive(Eq)]
+    pub struct SampleStreamBinding {
+        pub source: Bytes,
+        #[serde(deserialize_with = "token")]
+        pub stream_format: SampleStreamFormat,
+        pub sequence_column: String,
+        pub timestamp_column: String,
+    }
 }
 
-/// Inclusive bounds in units of 1/scale. At least one bound must be present.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ChannelBudget {
-    pub id: String,
-    pub column: String,
-    pub unit: String,
-    pub scale: NonZeroU64,
-    pub min_samples: NonZeroU64,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub min_value: Option<i64>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub max_value: Option<i64>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub requirement_ids: Vec<String>,
+closed_object! {
+    plain
+    /// Inclusive bounds in units of 1/scale. At least one bound must be present.
+    #[derive(Eq)]
+    pub struct ChannelBudget {
+        pub id: String,
+        pub column: String,
+        pub unit: String,
+        pub scale: NonZeroU64,
+        pub min_samples: NonZeroU64,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub min_value: Option<i64>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pub max_value: Option<i64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub requirement_ids: Vec<String>,
+    }
 }
 
-object_codec!(MeasurementProvenance, "a measurement provenance object");
-object_codec!(SampleStreamBinding, "a sample stream object");
-object_codec!(ChannelBudget, "a channel budget object");
-
-explicit_object! {
+closed_object! {
+    #[derive(Eq)]
     /// All three fields must be present and false.
     ///
     /// ```compile_fail
@@ -108,7 +112,8 @@ explicit_object! {
     }
 }
 
-explicit_object! {
+closed_object! {
+    #[derive(Eq)]
     /// Use [`Self::decode`] to check the bounded declaration and its relationships.
     ///
     /// ```compile_fail
@@ -150,6 +155,7 @@ impl TargetMeasurement {
             MAX_TARGET_MEASUREMENT_BYTES,
             BYTE_LIMIT,
             TARGET_MEASUREMENT_FORMAT,
+            |_, name| evidence::field(name),
         )?;
         record.validate()?;
         Ok(record)
@@ -158,7 +164,7 @@ impl TargetMeasurement {
     /// # Errors
     /// A declaration violates a field, size or binding constraint.
     pub fn validate(&self) -> P<()> {
-        self.all_bindings().map(|_| ())
+        self.checked_bindings().map(|_| ())
     }
 
     /// # Errors
@@ -173,6 +179,10 @@ impl TargetMeasurement {
     /// # Errors
     /// Invalid declarations include conflicting originals and inventory self-references.
     pub fn all_bindings(&self) -> P<BTreeMap<String, Bytes>> {
+        self.checked_bindings().map(Bindings::by_key)
+    }
+
+    fn checked_bindings(&self) -> P<Bindings<'_>> {
         evidence::header(
             &self.format,
             TARGET_MEASUREMENT_FORMAT,
