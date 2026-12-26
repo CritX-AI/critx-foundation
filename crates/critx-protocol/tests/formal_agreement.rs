@@ -38,8 +38,8 @@ fn evidence_never_confers_authority() -> Result {
             let [a, b, c] = [1, 2, 4].map(|mask| bits & mask != 0);
             bundle.authority_boundary.domain_acceptance = a;
             bundle.authority_boundary.release_authorized = b;
-            assert_eq!(bundle.validate().is_ok(), bits & 3 == 0);
-            assert_eq!(admit_authority_flags([a, b]), bits & 3 == 0);
+            assert_eq!(bundle.validate().is_ok(), matches!(bits, 0 | 4));
+            assert_eq!(admit_authority_flags([a, b]), matches!(bits, 0 | 4));
             for replay in 0..32 {
                 let [inputs, tool, complete, formal, parity] =
                     [1, 2, 4, 8, 16].map(|mask| replay & mask != 0);
@@ -194,7 +194,7 @@ fn distinct_builds_parity_deadlines_and_overhead() -> Result {
     let mut base = EquivalenceTraceRow {
         stimulus_id: "step".into(),
         decision: "hold".into(),
-        outputs: Default::default(),
+        outputs: std::collections::BTreeMap::new(),
         final_state: "safe".into(),
         fault_latched: false,
         exit_code: 0,

@@ -410,5 +410,6 @@ fn packaged_equivalence_and_trace() -> Result<(), Box<dyn std::error::Error>> {
     let row = trace.first().ok_or("missing trace row")?;
     assert_eq!(ids.first(), Some(&row.stimulus_id));
     assert!(row.functionally_equivalent(row));
+    assert_eq!(pair.compare_rows(row, row), Some(OutcomeClass::Unknown));
     Ok(())
 }

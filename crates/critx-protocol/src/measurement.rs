@@ -300,6 +300,11 @@ fn packaged_campaign_uses_scaled_bounds() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(campaign.encode()?, bytes);
     assert!(campaign.environment_satisfied());
     let channel = campaign.channels.first().ok_or("missing channel")?;
-    assert_eq!(parse_scaled_i64("12.5", channel.scale), channel.max_value);
+    let sample = parse_scaled_i64("12.5", channel.scale).ok_or("invalid sample")?;
+    assert_eq!(Some(sample), channel.max_value);
+    assert_eq!(
+        channel.sample_outcome(sample, campaign.environment, campaign.required_environment),
+        OutcomeClass::Pass
+    );
     Ok(())
 }
